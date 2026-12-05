@@ -23,7 +23,20 @@ try {
 }
 
 const env = process.env;
-const mode = env.MODE || (env.AUTONOMOUS === 'true' ? 'autonomous' : 'chat'); // chat | autonomous | campaign
+
+// chat | autonomous | campaign (deutsche Namen und häufige Tippfehler werden akzeptiert)
+const MODE_ALIASES = {
+  chat: 'chat',
+  autonomous: 'autonomous', autonom: 'autonomous', autonomus: 'autonomous',
+  campaign: 'campaign', kampagne: 'campaign', campain: 'campaign', campagne: 'campaign',
+};
+const rawMode = (env.MODE || (env.AUTONOMOUS === 'true' ? 'autonomous' : 'chat')).trim().toLowerCase();
+const mode = MODE_ALIASES[rawMode];
+if (!mode) {
+  console.error(`[cfg] Unbekannter MODE "${env.MODE}". Erlaubt: chat, autonomous, campaign.`);
+  process.exit(1);
+}
+if (rawMode !== mode) console.warn(`[cfg] MODE "${env.MODE}" als "${mode}" verstanden – bitte in der .env korrigieren.`);
 
 const cfg = {
   host: env.MC_HOST || 'localhost',
@@ -162,6 +175,11 @@ function start() {
     if (res.budget) {
       autopilot.paused = true;
       announce('Token-Budget erreicht – Autopilot pausiert.', 'error');
+    }
+    // Wiederholte LLM-Fehler (z. B. falscher API-Schlüssel) nicht endlos und teuer wiederholen
+    if (/^Fehler: LLM-HTTP 4\d\d/.test(res.summary)) {
+      autopilot.paused = true;
+      announce('LLM-Anfrage abgelehnt – Autopilot pausiert. Konfiguration prüfen, dann im Dashboard oder mit !weiter fortsetzen.', 'error');
     }
   };
 

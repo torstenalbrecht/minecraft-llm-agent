@@ -8,6 +8,7 @@ export function createLLM(env = process.env) {
     return new AnthropicLLM({
       apiKey: env.ANTHROPIC_API_KEY || env.LLM_API_KEY,
       model: env.LLM_MODEL || 'claude-haiku-5-5',
+      temperature: optionalNumber(env.LLM_TEMPERATURE),
       baseUrl: env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com',
       maxTokens: Number(env.LLM_MAX_TOKENS || 4096),
     });
@@ -16,7 +17,37 @@ export function createLLM(env = process.env) {
     baseUrl: env.LLM_BASE_URL || 'http://localhost:11434/v1',
     apiKey: env.LLM_API_KEY || 'ollama',
     model: env.LLM_MODEL || 'qwen2.5:14b',
+    temperature: optionalNumber(env.LLM_TEMPERATURE) ?? 0.3,
   });
+}
+
+function optionalNumber(v) {
+  if (v === undefined || v === null || v === '') return undefined;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : undefined;
+}
+
+// Manche Modelle lehnen einzelne Parameter (z. B. temperature) ab. Dann einmal ohne
+// diesen Parameter wiederholen und ihn für alle weiteren Aufrufe weglassen.
+async function postWithParamFallback(client, url, headers, body, timeoutMs) {
+  try {
+    return await postJson(url, headers, body, timeoutMs);
+  } catch (err) {
+    const rejected = ['temperature', 'top_p', 'tool_choice'].find(
+      (p) => p in body && err.status === 400 && err.message.includes(p),
+    );
+    if (!rejected) throw err;
+    console.warn(`[llm] Modell lehnt "${rejected}" ab – wird ab jetzt weggelassen.`);
+    client.dropParams.add(rejected);
+    const { [rejected]: _drop, ...rest } = body;
+    return postJson(url, headers, rest, timeoutMs);
+  }
+}
+
+function withoutDropped(client, body) {
+  const out = {};
+  for (const [k, v] of Object.entries(body)) if (v !== undefined && !client.dropParams.has(k)) out[k] = v;
+  return out;
 }
 
 async function postJson(url, headers, body, timeoutMs) {
@@ -29,7 +60,11 @@ async function postJson(url, headers, body, timeoutMs) {
       headers: { 'Content-Type': 'application/json', ...headers },
       body: JSON.stringify(body),
     });
-    if (!res.ok) throw new Error(`LLM-HTTP ${res.status}: ${(await res.text()).slice(0, 500)}`);
+    if (!res.ok) {
+      const err = new Error(`LLM-HTTP ${res.status}: ${(await res.text()).slice(0, 500)}`);
+      err.status = res.status;
+      throw err;
+    }
     return await res.json();
   } finally {
     clearTimeout(timer);
@@ -40,20 +75,22 @@ async function postJson(url, headers, body, timeoutMs) {
 // OpenAI-kompatibel: Ollama (/v1), OpenAI, vLLM, LM Studio, OpenRouter …
 // ---------------------------------------------------------------------------
 export class OpenAICompatLLM {
-  constructor({ baseUrl, apiKey, model, temperature = 0.3, timeoutMs = 120_000 }) {
+  constructor({ baseUrl, apiKey, model, temperature, timeoutMs = 120_000 }) {
     this.provider = 'openai';
     this.baseUrl = baseUrl.replace(/\/$/, '');
     this.apiKey = apiKey;
     this.model = model;
     this.temperature = temperature;
     this.timeoutMs = timeoutMs;
+    this.dropParams = new Set();
   }
 
   async chat(messages, tools) {
-    const data = await postJson(
+    const data = await postWithParamFallback(
+      this,
       `${this.baseUrl}/chat/completions`,
       { Authorization: `Bearer ${this.apiKey}` },
-      { model: this.model, messages, tools, tool_choice: 'auto', temperature: this.temperature },
+      withoutDropped(this, { model: this.model, messages, tools, tool_choice: 'auto', temperature: this.temperature }),
       this.timeoutMs,
     );
     const msg = data.choices?.[0]?.message;
@@ -69,15 +106,16 @@ export class OpenAICompatLLM {
 // Anthropic Messages API (Claude)
 // ---------------------------------------------------------------------------
 export class AnthropicLLM {
-  constructor({ apiKey, model, baseUrl = 'https://api.anthropic.com', maxTokens = 4096, temperature = 0.3, timeoutMs = 120_000 }) {
+  constructor({ apiKey, model, baseUrl = 'https://api.anthropic.com', maxTokens = 4096, temperature, timeoutMs = 120_000 }) {
     if (!apiKey) throw new Error('ANTHROPIC_API_KEY fehlt');
     this.provider = 'anthropic';
     this.apiKey = apiKey;
     this.model = model;
     this.baseUrl = baseUrl.replace(/\/$/, '');
     this.maxTokens = maxTokens;
-    this.temperature = temperature;
+    this.temperature = temperature; // undefined = Standard des Modells
     this.timeoutMs = timeoutMs;
+    this.dropParams = new Set();
   }
 
   async chat(messages, tools) {
@@ -90,17 +128,18 @@ export class AnthropicLLM {
     // Prompt-Caching: System-Prompt + Tool-Definitionen ändern sich nie -> günstiger
     if (anthropicTools.length) anthropicTools[anthropicTools.length - 1].cache_control = { type: 'ephemeral' };
 
-    const data = await postJson(
+    const data = await postWithParamFallback(
+      this,
       `${this.baseUrl}/v1/messages`,
       { 'x-api-key': this.apiKey, 'anthropic-version': '2023-06-01' },
-      {
+      withoutDropped(this, {
         model: this.model,
         max_tokens: this.maxTokens,
         temperature: this.temperature,
         system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
         messages: converted,
         tools: anthropicTools,
-      },
+      }),
       this.timeoutMs,
     );
     return fromAnthropicResponse(data);

@@ -46,6 +46,30 @@ assert.equal(sent.body.tools.length, toolSchemas.length);
 assert.ok(sent.body.tools[0].input_schema);
 assert.equal(out.toolCalls[0].name, 'done');
 
+assert.equal('temperature' in sent.body, false, 'Anthropic schickt standardmäßig keine temperature');
+
+// Modell lehnt temperature ab -> einmal ohne wiederholen, danach dauerhaft weglassen
+const bodies = [];
+globalThis.fetch = async (url, opts) => {
+  const body = JSON.parse(opts.body);
+  bodies.push(body);
+  if ('temperature' in body) {
+    return { ok: false, status: 400, text: async () => '{"type":"error","error":{"type":"invalid_request_error","message":"`temperature` is deprecated for this model."}}' };
+  }
+  return { ok: true, json: async () => ({ content: [{ type: 'text', text: 'ok' }] }) };
+};
+const warmLLM = new AnthropicLLM({ apiKey: 'k', model: 'm', temperature: 0.3 });
+const origWarn = console.warn; console.warn = () => {};
+assert.equal((await warmLLM.chat(history, toolSchemas)).content, 'ok');
+assert.equal((await warmLLM.chat(history, toolSchemas)).content, 'ok');
+console.warn = origWarn;
+assert.equal(bodies.length, 3, '1 Fehlversuch + 2 erfolgreiche Aufrufe');
+assert.equal('temperature' in bodies[2], false);
+
+// Andere 400er werden nicht verschluckt
+globalThis.fetch = async () => ({ ok: false, status: 400, text: async () => 'max_tokens too large' });
+await assert.rejects(new AnthropicLLM({ apiKey: 'k', model: 'm' }).chat(history, toolSchemas), /max_tokens/);
+
 // Factory
 assert.equal(createLLM({ LLM_PROVIDER: 'anthropic', ANTHROPIC_API_KEY: 'k' }).provider, 'anthropic');
 assert.equal(createLLM({}).provider, 'openai');

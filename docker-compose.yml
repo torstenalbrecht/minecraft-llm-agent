@@ -10,6 +10,12 @@ services:
       MODE: "survival"
       MEMORY: "2G"
       MOTD: "LLM-Bot Testwelt"
+    healthcheck:
+      test: ["CMD", "mc-health"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
     ports:
       - "25565:25565"
     volumes:
@@ -34,6 +40,7 @@ services:
     env_file: .env
     environment:
       MC_HOST: minecraft
+      MC_VERSION: "1.21.4"   # passend zum Server; spart den Versions-Ping beim Verbinden
       DATA_DIR: /data
       # nur für Ollama relevant; bei Anthropic ignoriert
       LLM_BASE_URL: http://ollama:11434/v1
@@ -49,7 +56,11 @@ services:
     ports:
       - "3000:3000"   # Dashboard
       - "3007:3007"   # 3D-Ansicht
-    depends_on: [minecraft, ollama]   # bei LLM_PROVIDER=anthropic reicht minecraft
+    depends_on:
+      minecraft:
+        condition: service_healthy   # erst starten, wenn der Server Verbindungen annimmt
+      ollama:
+        condition: service_started   # bei LLM_PROVIDER=anthropic nicht nötig
     restart: unless-stopped
 
 volumes:
