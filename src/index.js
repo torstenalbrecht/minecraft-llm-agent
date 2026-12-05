@@ -42,6 +42,7 @@ const cfg = {
   web: env.WEB_ENABLED !== 'false',
   webPort: Number(env.WEB_PORT || 3000),
   viewerPort: Number(env.VIEWER_PORT || 3007),
+  viewerUrl: env.VIEWER_URL || '',
   viewerFirstPerson: env.VIEWER_FIRST_PERSON === 'true',
   viewDistance: Number(env.VIEWER_DISTANCE || 6),
 };
@@ -56,6 +57,7 @@ const dashboard = cfg.web
   ? new Dashboard({
       port: cfg.webPort,
       viewerPort: cfg.viewerPort,
+      viewerUrl: cfg.viewerUrl,
       password: env.WEB_PASSWORD || '',
       model: `${llm.provider}:${llm.model}`,
     })

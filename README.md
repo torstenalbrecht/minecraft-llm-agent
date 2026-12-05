@@ -1,3 +1,5 @@
+<img src="assets/icon.svg" width="96" align="right" alt="">
+
 # minecraft-llm-agent
 
 Ein LLM (Claude oder ein lokales Modell über Ollama) spielt Minecraft (Java Edition), und du schaust im Browser zu. Der Bot verbindet sich über **Mineflayer** wie ein normaler Spieler mit einem Server. Ein LLM entscheidet per **Tool-Calling**, was er als Nächstes tut.
@@ -64,7 +66,30 @@ Das Dashboard läuft auf **http://localhost:3000** und zeigt:
 
 Die 3D-Ansicht läuft auf einem eigenen Port (3007) und wird per iframe eingebettet. Beide Ports müssen also erreichbar sein.
 
-**Von außen erreichbar machen (z. B. Cloudflare Tunnel):** `WEB_PASSWORD` setzen, sonst kann jeder dem Bot Befehle geben. Das Passwort schützt nur das Dashboard (Port 3000). Die 3D-Ansicht (Port 3007) ist nur lesend, aber ungeschützt. Lege beide hinter Cloudflare Access oder Keycloak, wenn das stört. Die iframe-Adresse wird aus dem Hostnamen der Seite plus `VIEWER_PORT` gebildet. Bei einem Tunnel mit getrennten Hostnamen musst du die Zeile `$('viewer').src = …` in `public/index.html` anpassen.
+**Von außen erreichbar machen (z. B. Cloudflare Tunnel):** `WEB_PASSWORD` setzen, sonst kann jeder dem Bot Befehle geben. Das Passwort schützt nur das Dashboard (Port 3000). Die 3D-Ansicht (Port 3007) ist nur lesend, aber ungeschützt. Lege beide hinter Cloudflare Access oder Keycloak, wenn das stört. Ohne weitere Einstellung lädt das Dashboard die 3D-Ansicht vom gleichen Host über `VIEWER_PORT`. Läuft sie unter einer eigenen Domain, setzt du `VIEWER_URL` (siehe unten).
+
+### Dashboard und 3D-Ansicht auf getrennten Domains
+
+Beispiel mit Cloudflare Tunnel:
+
+```env
+VIEWER_URL=https://mc-view.example.com/
+```
+
+```yaml
+# cloudflared config.yml
+ingress:
+  - hostname: mc.example.com        # Dashboard
+    service: http://localhost:3000
+  - hostname: mc-view.example.com   # 3D-Ansicht (WebSocket, funktioniert über den Tunnel)
+    service: http://localhost:3007
+  - service: http_status:404
+```
+
+Hinweise:
+- Die Seite muss über **https** laufen, wenn das Dashboard per https erreichbar ist. Sonst blockiert der Browser das iframe als „Mixed Content“.
+- Am einfachsten sind zwei Subdomains derselben Domain wie oben. Läuft die 3D-Ansicht hinter einem Login (z. B. Cloudflare Access), gelten die Login-Cookies dann für beide Seiten. Viele Login-Seiten lassen sich aber nicht im iframe anzeigen. Melde dich deshalb einmal über „in eigenem Tab öffnen“ an, danach lädt die Ansicht auch im Dashboard.
+- Bei komplett verschiedenen Domains blockieren Browser oft Cookies im iframe. Ohne Login auf der 3D-Ansicht ist das egal.
 
 ## Ohne Docker
 

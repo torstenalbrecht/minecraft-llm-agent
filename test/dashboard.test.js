@@ -39,6 +39,14 @@ ctrl.abort();
 await fetch(base + '/stop', { method: 'POST' });
 assert.ok(agent.cancelled);
 
+// Eigene Viewer-Domain
+const d3 = new Dashboard({ port: port + 2, viewerUrl: 'https://mc-view.example.com/' });
+d3.start();
+await new Promise((r) => setTimeout(r, 100));
+const html3 = await (await fetch(`http://localhost:${port + 2}/`)).text();
+assert.ok(html3.includes('const VIEWER_URL = "https://mc-view.example.com/"'));
+assert.ok(html.includes('const VIEWER_URL = ""'), 'ohne VIEWER_URL leer');
+
 // Passwortschutz
 const d2 = new Dashboard({ port: port + 1, password: 'geheim' });
 const s2 = d2.start();

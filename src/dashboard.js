@@ -10,9 +10,10 @@ import path from 'node:path';
 const PUBLIC_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 
 export class Dashboard {
-  constructor({ port = 3000, viewerPort = 3007, password = '', historySize = 400, model = '' } = {}) {
+  constructor({ port = 3000, viewerPort = 3007, viewerUrl = '', password = '', historySize = 400, model = '' } = {}) {
     this.port = port;
     this.viewerPort = viewerPort;
+    this.viewerUrl = viewerUrl;
     this.password = password;
     this.historySize = historySize;
     this.model = model;
@@ -97,7 +98,9 @@ export class Dashboard {
       const url = new URL(req.url, 'http://x');
       try {
         if (req.method === 'GET' && url.pathname === '/') {
-          const html = (await readFile(path.join(PUBLIC_DIR, 'index.html'), 'utf8')).replace('__VIEWER_PORT__', String(this.viewerPort));
+          const html = (await readFile(path.join(PUBLIC_DIR, 'index.html'), 'utf8')).replace('__VIEWER_PORT__', String(this.viewerPort))
+            // als JS-String-Literal einsetzen; < escapen, damit nichts aus dem <script> ausbricht
+            .replace('__VIEWER_URL__', JSON.stringify(this.viewerUrl || '').replace(/</g, '\\u003c'));
           res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
           return res.end(html);
         }
