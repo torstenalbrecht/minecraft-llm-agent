@@ -56,7 +56,7 @@ Der Bot nutzt die native Messages-API mit Tool-Use. System-Prompt und Tool-Defin
 
 Das Dashboard läuft auf **http://localhost:3000** und zeigt:
 
-- **3D-Ansicht** der Welt um den Bot (prismarine-viewer), mit eingezeichnetem geplanten Laufweg
+- **3D-Ansicht** der Welt um den Bot (prismarine-viewer), mit eingezeichnetem geplanten Laufweg. Die Kamera folgt dem Bot ständig, auch unter Tage. Drehen und Zoomen mit der Maus bleiben erhalten.
 - **Live-Log:** Gedanken des LLM (violett), ausgeführte Aktionen mit Ergebnis (gelb), Chat, Erfolg/Fehler
 - **Status:** Leben, Hunger, Position, Dimension, Tag/Nacht, Werkzeug in der Hand, Inventar, aktueller Auftrag mit Schrittfortschritt
 - **Kampagne:** Meilensteine mit Häkchen, aktuelle Etappe, Tode, Pause-Knopf
@@ -203,6 +203,7 @@ src/perception.js  Spielzustand → Text
 src/campaign.js    Etappenplan mit Meilenstein-Erkennung und Strategie-Hinweisen
 src/coderunner.js  Ausführung von LLM-Code (vm, Zeitlimit, Abbruch, Skills)
 src/store.js       Skill-Bibliothek und Spielstand auf der Platte
+scripts/patch-viewer.cjs  Kamera-Verfolgung für die 3D-Ansicht (läuft nach npm install)
 src/llm.js         LLM-Clients: OpenAI-kompatibel (Ollama …) und Anthropic
 src/dashboard.js   Web-Dashboard (HTTP + Server-Sent Events)
 public/index.html  Dashboard-Oberfläche

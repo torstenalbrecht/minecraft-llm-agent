@@ -6,7 +6,8 @@
   "main": "src/index.js",
   "scripts": {
     "start": "node src/index.js",
-    "test": "node test/agent.test.js && node test/llm.test.js && node test/campaign.test.js && node test/dashboard.test.js"
+    "test": "node test/agent.test.js && node test/llm.test.js && node test/campaign.test.js && node test/dashboard.test.js && node test/viewer-patch.test.js",
+    "postinstall": "node scripts/patch-viewer.cjs"
   },
   "engines": {
     "node": ">=20"
