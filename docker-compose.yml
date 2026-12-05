@@ -1,4 +1,12 @@
 # Komplettes Test-Setup: Minecraft-Server + Ollama + Agent
+#
+# Ports sind standardmäßig nur auf 127.0.0.1 (localhost) veröffentlicht.
+# Achtung: Docker umgeht mit veröffentlichten Ports Host-Firewalls wie ufw.
+# Freigabe bewusst steuern über .env:
+#   MC_BIND=127.0.0.1    Minecraft-Server (zum Zuschauen mit dem eigenen Client)
+#   WEB_BIND=127.0.0.1   Dashboard + 3D-Ansicht
+# 0.0.0.0 = von überall erreichbar. Aus der Ferne lieber per SSH-Tunnel:
+#   ssh -L 3000:127.0.0.1:3000 -L 3007:127.0.0.1:3007 -L 25565:127.0.0.1:25565 server
 services:
   minecraft:
     image: itzg/minecraft-server:latest
@@ -17,7 +25,7 @@ services:
       retries: 30
       start_period: 60s
     ports:
-      - "25565:25565"
+      - "${MC_BIND:-127.0.0.1}:25565:25565"
     volumes:
       - mc-data:/data
     restart: unless-stopped
@@ -26,8 +34,10 @@ services:
     image: ollama/ollama:latest
     volumes:
       - ollama:/root/.ollama
-    ports:
-      - "11434:11434"
+    # Kein Port nach außen: der Agent erreicht Ollama über das interne Docker-Netz.
+    # Nur zum Testen vom Host aus einkommentieren:
+    # ports:
+    #   - "127.0.0.1:11434:11434"
     restart: unless-stopped
     # Für NVIDIA-GPU einkommentieren:
     # deploy:
@@ -54,8 +64,10 @@ services:
     mem_limit: 1536m
     pids_limit: 256
     ports:
-      - "3000:3000"   # Dashboard
-      - "3007:3007"   # 3D-Ansicht
+      - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-3000}:${WEB_PORT:-3000}"         # Dashboard
+      - "${WEB_BIND:-127.0.0.1}:${VIEWER_PORT:-3007}:${VIEWER_PORT:-3007}"   # 3D-Ansicht
+    # Ganz ohne Ports (nur im Docker-Netz, z. B. für einen cloudflared-Container):
+    # den ports-Block entfernen und cloudflared auf http://agent:3000 bzw. :3007 zeigen lassen.
     depends_on:
       minecraft:
         condition: service_healthy   # erst starten, wenn der Server Verbindungen annimmt

@@ -68,6 +68,25 @@ Die 3D-Ansicht läuft auf einem eigenen Port (3007) und wird per iframe eingebet
 
 **Von außen erreichbar machen (z. B. Cloudflare Tunnel):** `WEB_PASSWORD` setzen, sonst kann jeder dem Bot Befehle geben. Das Passwort schützt nur das Dashboard (Port 3000). Die 3D-Ansicht (Port 3007) ist nur lesend, aber ungeschützt. Lege beide hinter Cloudflare Access oder Keycloak, wenn das stört. Ohne weitere Einstellung lädt das Dashboard die 3D-Ansicht vom gleichen Host über `VIEWER_PORT`. Läuft sie unter einer eigenen Domain, setzt du `VIEWER_URL` (siehe unten).
 
+### Ports und Erreichbarkeit
+
+Im `docker-compose.yml` sind alle Ports nur auf `127.0.0.1` veröffentlicht, Ollama gar nicht. Das ist wichtig, weil Docker veröffentlichte Ports an Host-Firewalls wie `ufw` vorbei freigibt.
+
+| Einstellung (.env) | Standard | Wirkung |
+|---|---|---|
+| `WEB_BIND` | `127.0.0.1` | Dashboard und 3D-Ansicht |
+| `MC_BIND` | `127.0.0.1` | Minecraft-Server (zum Zuschauen mit dem eigenen Client) |
+
+Auf einem entfernten Server erreichst du alles per SSH-Tunnel, ohne einen Port zu öffnen:
+
+```bash
+ssh -L 3000:127.0.0.1:3000 -L 3007:127.0.0.1:3007 -L 25565:127.0.0.1:25565 dein-server
+```
+
+Mit cloudflared als Container im selben Compose-Netz brauchst du gar keine veröffentlichten Ports: den `ports`-Block beim Agenten entfernen und den Tunnel auf `http://agent:3000` und `http://agent:3007` zeigen lassen.
+
+Ohne Docker lauschen Dashboard und 3D-Ansicht auf allen Netzwerkschnittstellen (die Bibliothek der 3D-Ansicht lässt sich nicht auf eine Adresse begrenzen). Dort schützt dich nur die Firewall des Rechners.
+
 ### Dashboard und 3D-Ansicht auf getrennten Domains
 
 Beispiel mit Cloudflare Tunnel:
