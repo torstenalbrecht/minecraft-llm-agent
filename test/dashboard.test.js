@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
+import { Dashboard } from '../src/dashboard.js';
+
+const agent = Object.assign(new EventEmitter(), { busy: false, task: null, step: 0, maxSteps: 25, cancel() { this.cancelled = true; } });
+const bot = {
+  username: 'LLMBot', version: '1.21.4', health: 18, food: 15, time: { timeOfDay: 1000 }, heldItem: null, players: { T: {} },
+  entity: { position: { x: 10.5, y: 64, z: -3.2 } },
+  inventory: { items: () => [{ name: 'oak_log', count: 4 }] },
+};
+const commands = [];
+const port = 3999;
+const d = new Dashboard({ port, viewerPort: 3998, model: 'anthropic:claude-haiku-5-5' });
+const server = d.start();
+d.attach(bot, agent, (from, text) => commands.push([from, text]));
+await new Promise((r) => setTimeout(r, 100));
+const base = `http://localhost:${port}`;
+
+const html = await (await fetch(base + '/')).text();
+assert.ok(html.includes(':3998/'), 'Viewer-Port eingesetzt');
+
+const st = await (await fetch(base + '/state')).json();
+assert.deepEqual(st.position, { x: 10, y: 64, z: -4 });
+assert.equal(st.inventory[0].name, 'oak_log');
+
+const c = await fetch(base + '/command', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: 'Sammle Holz' }) });
+assert.equal(c.status, 202);
+assert.deepEqual(commands, [['Web', 'Sammle Holz']]);
+
+// SSE: Ereignisse des Agenten kommen im Browser an
+const ctrl = new AbortController();
+const res = await fetch(base + '/events', { signal: ctrl.signal });
+const reader = res.body.getReader();
+agent.emit('event', { type: 'thought', text: 'Ich brauche Holz', time: Date.now() });
+let buf = '';
+while (!buf.includes('Ich brauche Holz')) buf += new TextDecoder().decode((await reader.read()).value);
+ctrl.abort();
+
+await fetch(base + '/stop', { method: 'POST' });
+assert.ok(agent.cancelled);
+
+// Passwortschutz
+const d2 = new Dashboard({ port: port + 1, password: 'geheim' });
+const s2 = d2.start();
+await new Promise((r) => setTimeout(r, 100));
+assert.equal((await fetch(`http://localhost:${port + 1}/state`)).status, 401);
+const ok = await fetch(`http://localhost:${port + 1}/state`, { headers: { Authorization: 'Basic ' + Buffer.from('x:geheim').toString('base64') } });
+assert.equal(ok.status, 200);
+
+console.log('✔ Dashboard-Tests bestanden');
+process.exit(0);

@@ -1,93 +1,172 @@
 # minecraft-llm-agent
 
-
-
-## Getting started
-
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
-
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
-
-## Add your files
-
-* [Create](https://docs.gitlab.com/user/project/repository/web_editor/#create-a-file) or [upload](https://docs.gitlab.com/user/project/repository/web_editor/#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+Ein LLM (Claude oder ein lokales Modell über Ollama) spielt Minecraft (Java Edition), und du schaust im Browser zu. Der Bot verbindet sich über **Mineflayer** wie ein normaler Spieler mit einem Server. Ein LLM entscheidet per **Tool-Calling**, was er als Nächstes tut.
 
 ```
-cd existing_repo
-git remote add origin https://gitlab.com/torstenalbrecht/minecraft-llm-agent.git
-git branch -M main
-git push -uf origin main
+ Spieler-Chat / Autopilot
+          │  Auftrag
+          ▼
+   ┌─────────────┐   Beobachtung (Text)  ┌──────────┐
+   │   Agent     │ ────────────────────▶ │   LLM    │
+   │ (Schleife)  │ ◀──────────────────── │ (Ollama) │
+   └─────────────┘     Tool-Calls        └──────────┘
+          │  go_to, collect_block, craft, attack …
+          ▼
+   Mineflayer + Pathfinder ──▶ Minecraft-Server
 ```
 
-## Integrate with your tools
+## Schnellstart (alles in Docker)
 
-* [Set up project integrations](https://gitlab.com/torstenalbrecht/minecraft-llm-agent/-/settings/integrations)
+```bash
+cp .env.example .env
+docker compose up -d minecraft ollama
+docker compose exec ollama ollama pull qwen2.5:14b   # oder ein anderes Modell mit Tool-Calling
+docker compose up -d agent
+docker compose logs -f agent
+```
 
-## Collaborate with your team
+Dashboard öffnen: **http://localhost:3000**. Dann mit dem Minecraft-Client (1.21.4) auf `localhost` verbinden und in den Chat schreiben:
 
-* [Invite team members and collaborators](https://docs.gitlab.com/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/user/project/merge_requests/creating_merge_requests/)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/user/project/issues/managing_issues/#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+```
+!sammle 5 Holz
+!bau dir eine Holzspitzhacke
+!folge mir
+!stop
+```
 
-## Test and Deploy
+Oder flüstern: `/msg LLMBot komm zu mir`.
 
-Use the built-in continuous integration in GitLab.
+## Mit Claude (Anthropic) statt Ollama
 
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/topics/autodevops/requirements/)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ci/environments/protected_environments/)
+In der `.env`:
 
-***
+```env
+LLM_PROVIDER=anthropic
+ANTHROPIC_API_KEY=sk-ant-...
+LLM_MODEL=claude-haiku-5-5      # oder claude-sonnet-5-5 für bessere Planung
+```
 
-# Editing this README
+Dann reicht `docker compose up -d minecraft agent`. Ollama wird nicht gebraucht.
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+Der Bot nutzt die native Messages-API mit Tool-Use. System-Prompt und Tool-Definitionen werden per Prompt-Caching zwischengespeichert. **Kosten:** Jeder Schritt schickt den bisherigen Verlauf des Auftrags mit. Ein Auftrag mit 25 Schritten sind also 25 API-Aufrufe mit wachsendem Kontext. Im autonomen Modus laufen ständig neue Aufträge. Leg in der Anthropic-Console ein Ausgabenlimit fest.
 
-## Suggestions for a good README
+## Zuschauen im Browser
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+Das Dashboard läuft auf **http://localhost:3000** und zeigt:
 
-## Name
-Choose a self-explaining name for your project.
+- **3D-Ansicht** der Welt um den Bot (prismarine-viewer), mit eingezeichnetem geplanten Laufweg
+- **Live-Log:** Gedanken des LLM (violett), ausgeführte Aktionen mit Ergebnis (gelb), Chat, Erfolg/Fehler
+- **Status:** Leben, Hunger, Position, Dimension, Tag/Nacht, Werkzeug in der Hand, Inventar, aktueller Auftrag mit Schrittfortschritt
+- **Kampagne:** Meilensteine mit Häkchen, aktuelle Etappe, Tode, Pause-Knopf
+- **Verbrauch:** LLM-Aufrufe und Tokens (mit Limit), gespeicherte Skills und Notizen
+- **Code:** Bei jedem `run_code` lässt sich der geschriebene Code aufklappen
+- **Eingabefeld** für Aufträge und einen Stop-Knopf
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+Die 3D-Ansicht läuft auf einem eigenen Port (3007) und wird per iframe eingebettet. Beide Ports müssen also erreichbar sein.
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+**Von außen erreichbar machen (z. B. Cloudflare Tunnel):** `WEB_PASSWORD` setzen, sonst kann jeder dem Bot Befehle geben. Das Passwort schützt nur das Dashboard (Port 3000). Die 3D-Ansicht (Port 3007) ist nur lesend, aber ungeschützt. Lege beide hinter Cloudflare Access oder Keycloak, wenn das stört. Die iframe-Adresse wird aus dem Hostnamen der Seite plus `VIEWER_PORT` gebildet. Bei einem Tunnel mit getrennten Hostnamen musst du die Zeile `$('viewer').src = …` in `public/index.html` anpassen.
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+## Ohne Docker
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+```bash
+npm install
+cp .env.example .env    # MC_HOST, LLM_* anpassen
+npm start
+```
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+Der Server muss `online-mode=false` haben (bei `MC_AUTH=offline`). Für echte Server `MC_AUTH=microsoft` setzen. Der Login läuft dann per Device-Code in der Konsole.
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+Direkt auf dem eigenen Rechner am besten mit `CODE_ENABLED=false` starten (siehe Sicherheit).
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+## Spiel durchspielen (Kampagne)
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
+```env
+MODE=campaign
+CAMPAIGN_TARGET=diamond_pickaxe   # erster realistischer Meilenstein; "dragon" = ganz durchspielen
+MAX_TOTAL_TOKENS=5000000          # Kostenbremse
+```
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+Der Bot arbeitet einen Etappenplan mit 18 Meilensteinen ab:
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+> Holz → Werkbank → Holzspitzhacke → Steinwerkzeug → Ofen & Kohle → Eisen → Eisenausrüstung → Wassereimer → Diamanten → **Diamantspitzhacke** → Obsidian → Nether → Lohenruten → Enderperlen → Enderaugen → Festung → End → **Enderdrache**
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+So funktioniert es:
 
-## License
-For open source projects, say how it is licensed.
+- **Erkennung:** Meilensteine werden automatisch am Spielzustand erkannt (Inventar, Rüstung, Dimension, Blöcke in der Nähe, Tod des Drachen) und in `data/state.json` gespeichert. Der Fortschritt bleibt bei Tod und Neustart erhalten.
+- **Aufträge:** Zu jeder Etappe bekommt das LLM einen Auftrag mit Strategie-Hinweis und den nächsten Zielen. Scheitert es mehrfach an derselben Etappe, wird es aufgefordert, einen anderen Ansatz zu wählen.
+- **Code als Aktion:** Mit `run_code` schreibt das LLM eigenes Mineflayer-JavaScript, etwa für Treppen nach unten, Branch-Mining, das Portal oder Enderaugen. Darin stehen die festen Werkzeuge als `actions.*` zur Verfügung. So haben auch die Agenten gearbeitet, die den Enderdrachen besiegt haben.
+- **Skill-Bibliothek:** Funktionierender Code wird mit `save_skill` gespeichert und ist danach als `skills.name(args)` aufrufbar, auch nach Neustarts. Nutzung und Fehler werden mitgezählt, damit das LLM schlechte Skills verbessert.
+- **Gedächtnis:** Notizen (`remember`) für Basis, Portal, Gefahren und Festung, ein Journal der letzten Aufträge und die Tode mit Ort und Ursache. Nach einem Tod wird das LLM auf die liegengebliebenen Items hingewiesen.
+- **Steuerung:** `!pause` / `!weiter` im Chat oder den Pause-Knopf im Dashboard. Ein eigener Auftrag unterbricht die Kampagne. Danach macht sie weiter.
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+**Realistische Erwartungen:** Die Diamantspitzhacke ist ein ehrgeiziges, aber erreichbares Ziel. Der Weg bis zum Drachen ist ein Langzeitexperiment mit vielen Stunden Laufzeit, vielen Toden und erheblichen API-Kosten. Ein lokales Modell schafft die frühen Etappen; für den Nether und das End braucht es ein starkes Modell (z. B. `claude-sonnet-5-5`).
+
+Neu anfangen: das Volume bzw. den Ordner `data/` löschen. Nur die Skills behalten: `data/state.json` löschen.
+
+### Sicherheit
+
+Das LLM führt selbst geschriebenen Code aus. `node:vm` ist **keine** Sicherheitsgrenze, der Code hat im Zweifel die Rechte des Node-Prozesses. Deshalb ist der Agent-Container abgeschottet: Dateisystem nur lesbar (außer `/data`), keine Linux-Capabilities, Speicher- und Prozesslimit. Starte den Bot mit `CODE_ENABLED=true` nicht direkt auf deinem Rechner, sondern nur im Container. Mit `CODE_ENABLED=false` gibt es nur die festen Werkzeuge.
+
+## Frei spielen
+
+`MODE=autonomous`: Wenn kein Auftrag läuft, setzt sich der Bot selbst ein nächstes Teilziel, ohne festen Plan.
+
+## Werkzeuge des LLM
+
+| Tool | Funktion |
+|---|---|
+| `look_around` | Position, Biom, Tageszeit, HP/Hunger, Inventar, Blöcke & Entities in der Nähe |
+| `go_to`, `go_to_entity`, `follow_player`, `explore` | Bewegung per Pathfinding |
+| `collect_block` | Blöcke abbauen und Drops einsammeln (`log` = jedes Holz) |
+| `craft` | Craften, nutzt eine Werkbank in der Nähe. Meldet fehlende Zutaten. |
+| `smelt` | Im Ofen schmelzen/braten, platziert bei Bedarf einen Ofen und wählt den Brennstoff |
+| `place_block`, `equip`, `attack`, `eat` | Platzieren, ausrüsten, kämpfen, essen |
+| `run_code` | Eigenes Mineflayer-JavaScript ausführen (Zeitlimit, Abbruch) |
+| `save_skill` | Erprobten Code als wiederverwendbare Fähigkeit speichern |
+| `remember` | Dauerhafte Notiz (Orte, Gefahren, Pläne) |
+| `chat`, `stop`, `done` | Kommunikation und Ablaufsteuerung |
+
+Die Wahrnehmung meldet zusätzlich Dimension, Rüstung, Feinde in der Nähe und die nächsten wichtigen Blöcke (Erze, Lava, Wasser, Portale, Festungsrahmen …).
+
+Neue feste Fähigkeiten in `src/tools.js` ergänzen: `name`, `description`, JSON-Schema und `run(bot, args, ctx)`. Das LLM sieht sie automatisch.
+
+Reflex ohne LLM: Bei Hunger < 14 isst der Bot automatisch, solange kein Auftrag läuft.
+
+## Modellwahl
+
+Wichtig ist zuverlässiges Tool-Calling. Empfehlungen (nicht gegen einen echten Server gebenchmarkt):
+
+- **lokal:** `qwen2.5:14b` (guter Kompromiss), `qwen2.5:7b` / `llama3.1:8b` (schneller, macht mehr Fehler)
+- **API:** jedes OpenAI-kompatible Endpoint (`LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`)
+
+Kleine Modelle verlieren bei langen Ketten den Faden. Gib ihnen dann kleinere Aufträge oder setz `MAX_STEPS` niedriger.
+
+## Tests
+
+```bash
+npm test
+```
+
+Die Tests prüfen die Agent-Schleife, Code-Ausführung (Zeitlimit, Abbruch, Fehlerzeilen), Skills, Meilenstein-Erkennung, Persistenz, Kontextkürzung, Token-Budget, die Übersetzung ins Anthropic-Format (mit gemocktem API-Aufruf) und das Dashboard. Ein Minecraft-Server ist dafür nicht nötig.
+
+## Projektstruktur
+
+```
+src/index.js       Bot-Start, Chat-Steuerung, Autopilot, Reconnect
+src/agent.js       Beobachten → LLM → Tools → Ergebnis-Schleife
+src/tools.js       Fähigkeiten (Mineflayer-Aktionen)
+src/perception.js  Spielzustand → Text
+src/campaign.js    Etappenplan mit Meilenstein-Erkennung und Strategie-Hinweisen
+src/coderunner.js  Ausführung von LLM-Code (vm, Zeitlimit, Abbruch, Skills)
+src/store.js       Skill-Bibliothek und Spielstand auf der Platte
+src/llm.js         LLM-Clients: OpenAI-kompatibel (Ollama …) und Anthropic
+src/dashboard.js   Web-Dashboard (HTTP + Server-Sent Events)
+public/index.html  Dashboard-Oberfläche
+```
+
+## Ausbauideen
+
+- **Vision:** Bilder aus `prismarine-viewer` (headless) an Claude geben, damit er Bauwerke beurteilen kann.
+- **Persistentes Gedächtnis:** Journal, Basis-Koordinaten und Kisteninhalt in SQLite/PostgreSQL speichern.
+- **Mehrere Bots**, die sich Etappen teilen (z. B. einer sammelt Lohenruten, einer Enderperlen) und über Chat und gemeinsame Notizen abstimmen.
+- **Vorgefertigte Start-Skills**, damit das LLM nicht alles von Null schreiben muss.

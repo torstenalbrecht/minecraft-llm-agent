@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LLM-Bot · Live</title>
+<style>
+  :root {
+    --bg: #101214; --panel: #181b1f; --line: #262a30; --text: #e6e6e6; --muted: #8b929c;
+    --green: #6cc36c; --red: #e06666; --amber: #e3b341; --blue: #6ea8fe; --violet: #b694f5;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font: 14px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .app { display: grid; grid-template-columns: 1fr 420px; height: 100vh; }
+  .viewer { position: relative; background: #000; }
+  .viewer iframe { width: 100%; height: 100%; border: 0; display: block; }
+  .viewer .badge { position: absolute; top: 12px; left: 12px; background: rgba(0,0,0,.6);
+    padding: 4px 10px; border-radius: 6px; font-size: 12px; color: var(--muted); }
+  aside { display: flex; flex-direction: column; border-left: 1px solid var(--line); background: var(--panel); min-height: 0; }
+  section { padding: 14px 16px; border-bottom: 1px solid var(--line); }
+  h2 { margin: 0 0 8px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+  .row { display: flex; justify-content: space-between; gap: 8px; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: var(--red); }
+  .dot.on { background: var(--green); }
+  .bars { display: grid; grid-template-columns: 70px 1fr 40px; gap: 6px 8px; align-items: center; margin-top: 8px; }
+  .bar { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; }
+  .bar > div { height: 100%; transition: width .4s; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; }
+  .muted { color: var(--muted); }
+  .inv { display: flex; flex-wrap: wrap; gap: 4px; }
+  .inv span { background: var(--line); border-radius: 4px; padding: 2px 6px; font-size: 12px; }
+  .task { font-weight: 600; }
+  .progress { height: 3px; background: var(--line); margin-top: 8px; border-radius: 2px; overflow: hidden; }
+  .progress > div { height: 100%; background: var(--blue); transition: width .3s; }
+  .log { flex: 1; overflow-y: auto; padding: 8px 16px; min-height: 0; }
+  .ev { padding: 6px 0; border-bottom: 1px solid var(--line); }
+  .ev .meta { font-size: 11px; color: var(--muted); }
+  .ev.task .txt { color: var(--blue); font-weight: 600; }
+  .ev.thought .txt { color: var(--violet); white-space: pre-wrap; }
+  .ev.tool .txt { color: var(--amber); }
+  .ev.tool .res { color: var(--muted); white-space: pre-wrap; margin-top: 2px; }
+  .ev.tool_start .txt { color: var(--muted); }
+  .ev.done .txt { color: var(--green); }
+  .ev.done.fail .txt, .ev.error .txt { color: var(--red); }
+  .ev.chat .txt { color: var(--text); }
+  form { display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); }
+  input { flex: 1; background: var(--bg); border: 1px solid var(--line); color: var(--text);
+    border-radius: 6px; padding: 8px 10px; font: inherit; }
+  button { background: var(--blue); color: #0b1220; border: 0; border-radius: 6px; padding: 8px 12px; font: inherit; font-weight: 600; cursor: pointer; }
+  button.stop { background: var(--line); color: var(--text); }
+  label.follow { font-size: 12px; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+  .ev.milestone .txt { color: var(--green); font-weight: 700; }
+  .ev details { margin-top: 4px; }
+  .ev summary { cursor: pointer; color: var(--muted); font-size: 12px; }
+  .ev pre { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px; overflow-x: auto;
+    font-size: 11.5px; max-height: 320px; margin: 4px 0 0; }
+  .ms { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+  .ms span { font-size: 11.5px; padding: 2px 6px; border-radius: 4px; background: var(--line); color: var(--muted); }
+  .ms span.ok { background: rgba(108,195,108,.15); color: var(--green); }
+  .ms span.cur { background: rgba(110,168,254,.2); color: var(--blue); font-weight: 600; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
+  .stats div { background: var(--bg); border-radius: 6px; padding: 6px 8px; }
+  .stats b { display: block; font-size: 15px; }
+  .stats small { color: var(--muted); font-size: 11px; }
+  details.box summary { cursor: pointer; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+  details.box ul { margin: 8px 0 0; padding-left: 18px; font-size: 12.5px; }
+  details.box li { margin-bottom: 4px; }
+  .hidden { display: none !important; }
+  .top { overflow-y: auto; max-height: 55vh; flex: none; }
+  @media (max-width: 900px) {
+    .app { grid-template-columns: 1fr; grid-template-rows: 45vh 1fr; }
+    aside { border-left: 0; border-top: 1px solid var(--line); }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="viewer">
+    <iframe id="viewer" title="3D-Ansicht des Bots"></iframe>
+    <div class="badge">3D-Ansicht · Maus ziehen zum Drehen, Scrollen zum Zoomen</div>
+  </div>
+  <aside>
+   <div class="top">
+    <section>
+      <div class="row">
+        <div><span id="dot" class="dot"></span><strong id="name">nicht verbunden</strong></div>
+        <span id="model" class="muted mono"></span>
+      </div>
+      <div class="bars">
+        <span class="muted">Leben</span><div class="bar"><div id="hp" style="background:var(--red);width:0"></div></div><span id="hpv" class="mono">–</span>
+        <span class="muted">Hunger</span><div class="bar"><div id="food" style="background:var(--amber);width:0"></div></div><span id="foodv" class="mono">–</span>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <span class="mono"><span id="dim" class="muted"></span> <span id="pos">–</span></span>
+        <span id="daytime" class="muted"></span>
+      </div>
+      <div class="muted" style="margin-top:4px">In der Hand: <span id="held" class="mono">–</span></div>
+    </section>
+    <section id="campaignBox" class="hidden">
+      <div class="row"><h2>Kampagne · Ziel: <span id="target"></span></h2><button type="button" class="stop" id="pause" style="padding:3px 10px;font-size:12px">Pause</button></div>
+      <div class="progress" style="margin-top:2px"><div id="cprog" style="width:0;background:var(--green)"></div></div>
+      <div class="ms" id="milestones"></div>
+    </section>
+    <section id="autoBox" class="hidden">
+      <div class="row"><h2>Autopilot</h2><button type="button" class="stop" id="pause2" style="padding:3px 10px;font-size:12px">Pause</button></div>
+    </section>
+    <section>
+      <h2>Auftrag</h2>
+      <div id="task" class="task muted">Kein Auftrag</div>
+      <div class="progress"><div id="prog" style="width:0"></div></div>
+    </section>
+    <section>
+      <h2>Inventar</h2>
+      <div id="inv" class="inv muted">leer</div>
+    </section>
+    <section>
+      <h2>Verbrauch</h2>
+      <div class="stats">
+        <div><b id="calls">0</b><small>LLM-Aufrufe</small></div>
+        <div><b id="tokens">0</b><small>Tokens<span id="limit"></span></small></div>
+        <div><b id="deaths">0</b><small>Tode</small></div>
+      </div>
+    </section>
+    <section>
+      <details class="box"><summary>Skills (<span id="skillCount">0</span>)</summary><ul id="skills"></ul></details>
+      <details class="box" style="margin-top:8px"><summary>Notizen (<span id="noteCount">0</span>)</summary><ul id="notes"></ul></details>
+    </section>
+   </div>
+    <section style="padding-bottom:6px">
+      <div class="row"><h2>Was der Bot denkt und tut</h2><label class="follow"><input type="checkbox" id="follow" checked style="flex:none"> mitscrollen</label></div>
+    </section>
+    <div id="log" class="log"></div>
+    <form id="cmd">
+      <input id="text" placeholder="Auftrag, z. B. „Sammle 10 Holz und bau eine Werkbank“" autocomplete="off">
+      <button type="submit">Senden</button>
+      <button type="button" class="stop" id="stop">Stop</button>
+    </form>
+  </aside>
+</div>
+<script>
+  const $ = (id) => document.getElementById(id);
+  $('viewer').src = `${location.protocol}//${location.hostname}:__VIEWER_PORT__/`;
+
+  const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const time = (t) => new Date(t).toLocaleTimeString('de-DE');
+  const LABEL = { task: 'Auftrag', thought: 'Gedanke', tool: 'Aktion', tool_start: 'startet', done: 'Fertig', error: 'Fehler', chat: 'Chat', milestone: 'Meilenstein' };
+  const fmtNum = (n) => n >= 1e6 ? (n / 1e6).toFixed(2) + ' M' : n >= 1e3 ? (n / 1e3).toFixed(1) + ' k' : String(n);
+
+  function addEvent(e) {
+    if (e.type === 'tool_start') return; // nur das Ergebnis anzeigen
+    const div = document.createElement('div');
+    div.className = `ev ${e.type}${e.type === 'done' && !e.success ? ' fail' : ''}`;
+    div.innerHTML =
+      `<div class="meta">${time(e.time)} · ${LABEL[e.type] || e.type}${e.step ? ` · Schritt ${e.step}` : ''}</div>` +
+      `<div class="txt mono">${esc(e.text)}</div>` +
+      (e.code ? `<details><summary>Code anzeigen</summary><pre class="mono">${esc(e.code)}</pre></details>` : '') +
+      (e.result ? (e.result.length > 400
+        ? `<details><summary class="res mono">→ ${esc(e.result.slice(0, 160))}… (mehr)</summary><pre class="mono">${esc(e.result)}</pre></details>`
+        : `<div class="res mono">→ ${esc(e.result)}</div>`) : '');
+    const log = $('log');
+    log.appendChild(div);
+    while (log.children.length > 400) log.firstChild.remove();
+    if ($('follow').checked) log.scrollTop = log.scrollHeight;
+  }
+
+  function render(s) {
+    $('dot').className = 'dot' + (s.connected ? ' on' : '');
+    $('model').textContent = s.model || '';
+    renderExtra(s);
+    if (!s.connected) { $('name').textContent = 'nicht verbunden'; return; }
+    $('dim').textContent = s.dimension && s.dimension !== 'overworld' ? `[${s.dimension}]` : '';
+    $('name').textContent = `${s.username} · MC ${s.version}`;
+    $('hp').style.width = `${(s.health / 20) * 100}%`; $('hpv').textContent = `${s.health}/20`;
+    $('food').style.width = `${(s.food / 20) * 100}%`; $('foodv').textContent = `${s.food}/20`;
+    $('pos').textContent = `X ${s.position.x}  Y ${s.position.y}  Z ${s.position.z}`;
+    $('daytime').textContent = s.isDay ? '☀ Tag' : '☾ Nacht';
+    $('held').textContent = s.held || 'nichts';
+    $('inv').innerHTML = s.inventory.length
+      ? s.inventory.map((i) => `<span>${esc(i.name)} ×${i.count}</span>`).join('')
+      : 'leer';
+    if (s.task) {
+      $('task').className = 'task';
+      $('task').textContent = `${s.task.text}  (von ${s.task.from})`;
+      $('prog').style.width = `${(s.step / s.maxSteps) * 100}%`;
+    } else {
+      $('task').className = 'task muted';
+      $('task').textContent = 'Kein Auftrag';
+      $('prog').style.width = '0';
+    }
+  }
+
+  function renderExtra(s) {
+    const c = s.campaign;
+    $('campaignBox').classList.toggle('hidden', !c);
+    $('autoBox').classList.toggle('hidden', !(s.mode === 'autonomous'));
+    for (const id of ['pause', 'pause2']) $(id).textContent = s.paused ? 'Weiter' : 'Pause';
+    if (c) {
+      $('target').textContent = c.milestones.at(-1)?.title ?? c.target;
+      const done = c.milestones.filter((m) => m.achieved).length;
+      $('cprog').style.width = `${(done / c.milestones.length) * 100}%`;
+      $('milestones').innerHTML = c.milestones.map((m) =>
+        `<span class="${m.achieved ? 'ok' : m.id === c.current ? 'cur' : ''}" title="${m.achieved ? 'erreicht ' + new Date(m.achieved).toLocaleString('de-DE') : ''}">${m.achieved ? '✓' : m.id === c.current ? '▶' : '·'} ${esc(m.title)}</span>`).join('');
+      $('deaths').textContent = c.deaths;
+    }
+    if (s.usage) {
+      $('calls').textContent = fmtNum(s.usage.calls);
+      $('tokens').textContent = fmtNum(s.usage.input + s.usage.output);
+      $('limit').textContent = s.usage.limit ? ` / ${fmtNum(s.usage.limit)}` : '';
+    }
+    if (s.skills) {
+      $('skillCount').textContent = s.skills.length;
+      $('skills').innerHTML = s.skills.map((k) => `<li><span class="mono">${esc(k.name)}</span> <span class="muted">v${k.version} · ${k.uses}× · ${k.failures} Fehler</span><br>${esc(k.description)}</li>`).join('') || '<li class="muted">noch keine</li>';
+    }
+    if (s.notes) {
+      const n = Object.entries(s.notes);
+      $('noteCount').textContent = n.length;
+      $('notes').innerHTML = n.map(([k, v]) => `<li><b>${esc(k)}</b>: ${esc(v)}</li>`).join('') || '<li class="muted">keine</li>';
+    }
+  }
+  let lastState = {};
+  const togglePause = () => fetch('/autopilot', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ paused: !lastState.paused }) });
+  $('pause').addEventListener('click', togglePause);
+  $('pause2').addEventListener('click', togglePause);
+
+  const es = new EventSource('/events');
+  es.addEventListener('history', (m) => JSON.parse(m.data).forEach(addEvent));
+  es.addEventListener('event', (m) => addEvent(JSON.parse(m.data)));
+  es.addEventListener('state', (m) => { lastState = JSON.parse(m.data); render(lastState); });
+  es.onerror = () => render({ connected: false });
+
+  $('cmd').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const text = $('text').value.trim();
+    if (!text) return;
+    $('text').value = '';
+    await fetch('/command', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
+  });
+  $('stop').addEventListener('click', () => fetch('/stop', { method: 'POST' }));
+</script>
+</body>
+</html>

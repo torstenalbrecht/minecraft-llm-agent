@@ -1,0 +1,58 @@
+# Komplettes Test-Setup: Minecraft-Server + Ollama + Agent
+services:
+  minecraft:
+    image: itzg/minecraft-server:latest
+    environment:
+      EULA: "TRUE"
+      VERSION: "1.21.4"
+      ONLINE_MODE: "FALSE"      # Bot ohne Microsoft-Account
+      DIFFICULTY: "easy"
+      MODE: "survival"
+      MEMORY: "2G"
+      MOTD: "LLM-Bot Testwelt"
+    ports:
+      - "25565:25565"
+    volumes:
+      - mc-data:/data
+    restart: unless-stopped
+
+  ollama:
+    image: ollama/ollama:latest
+    volumes:
+      - ollama:/root/.ollama
+    ports:
+      - "11434:11434"
+    restart: unless-stopped
+    # Für NVIDIA-GPU einkommentieren:
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices: [{ driver: nvidia, count: all, capabilities: [gpu] }]
+
+  agent:
+    build: .
+    env_file: .env
+    environment:
+      MC_HOST: minecraft
+      DATA_DIR: /data
+      # nur für Ollama relevant; bei Anthropic ignoriert
+      LLM_BASE_URL: http://ollama:11434/v1
+    volumes:
+      - agent-data:/data   # Skills, Meilensteine, Notizen, Token-Zähler
+    # Abschottung: das LLM führt eigenen Code aus (node:vm ist keine Sicherheitsgrenze)
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1536m
+    pids_limit: 256
+    ports:
+      - "3000:3000"   # Dashboard
+      - "3007:3007"   # 3D-Ansicht
+    depends_on: [minecraft, ollama]   # bei LLM_PROVIDER=anthropic reicht minecraft
+    restart: unless-stopped
+
+volumes:
+  agent-data:
+  mc-data:
+  ollama:

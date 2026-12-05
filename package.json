@@ -1,0 +1,24 @@
+{
+  "name": "minecraft-llm-agent",
+  "version": "0.1.0",
+  "description": "Ein LLM-gesteuerter Minecraft-Bot (Mineflayer + Claude/Ollama) mit Live-Dashboard",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node test/agent.test.js && node test/llm.test.js && node test/campaign.test.js && node test/dashboard.test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "canvas": "^3.2.3",
+    "dotenv": "^16.4.5",
+    "minecraft-data": "^3.83.0",
+    "mineflayer": "^4.23.0",
+    "mineflayer-collectblock": "^1.6.0",
+    "mineflayer-pathfinder": "^2.4.5",
+    "prismarine-viewer": "^1.33.0",
+    "vec3": "^0.1.10"
+  }
+}
