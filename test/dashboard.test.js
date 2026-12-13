@@ -19,6 +19,7 @@ const base = `http://localhost:${port}`;
 const html = await (await fetch(base + '/')).text();
 assert.ok(html.includes(':3998/'), 'Viewer-Port eingesetzt');
 
+assert.equal((await fetch(base + '/', { method: 'HEAD' })).status, 200, 'HEAD liefert 200');
 const st = await (await fetch(base + '/state')).json();
 assert.deepEqual(st.position, { x: 10, y: 64, z: -4 });
 assert.equal(st.inventory[0].name, 'oak_log');

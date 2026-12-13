@@ -96,15 +96,17 @@ export class Dashboard {
         return res.end('Passwort nötig');
       }
       const url = new URL(req.url, 'http://x');
+      // HEAD wie GET behandeln (z. B. curl -I, Uptime-Checks); Node sendet dann keinen Body
+      const method = req.method === 'HEAD' ? 'GET' : req.method;
       try {
-        if (req.method === 'GET' && url.pathname === '/') {
+        if (method === 'GET' && url.pathname === '/') {
           const html = (await readFile(path.join(PUBLIC_DIR, 'index.html'), 'utf8')).replace('__VIEWER_PORT__', String(this.viewerPort))
             // als JS-String-Literal einsetzen; < escapen, damit nichts aus dem <script> ausbricht
             .replace('__VIEWER_URL__', JSON.stringify(this.viewerUrl || '').replace(/</g, '\\u003c'));
           res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
           return res.end(html);
         }
-        if (req.method === 'GET' && url.pathname === '/events') {
+        if (method === 'GET' && url.pathname === '/events') {
           res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
           res.write(`event: history\ndata: ${JSON.stringify(this.history)}\n\n`);
           res.write(`event: state\ndata: ${JSON.stringify(this.state())}\n\n`);
@@ -112,11 +114,11 @@ export class Dashboard {
           req.on('close', () => this.clients.delete(res));
           return;
         }
-        if (req.method === 'GET' && url.pathname === '/state') {
+        if (method === 'GET' && url.pathname === '/state') {
           res.writeHead(200, { 'Content-Type': 'application/json' });
           return res.end(JSON.stringify(this.state()));
         }
-        if (req.method === 'POST' && url.pathname === '/command') {
+        if (method === 'POST' && url.pathname === '/command') {
           const body = await readBody(req);
           const text = String(body.text || '').trim().slice(0, 500);
           if (!text) return json(res, 400, { error: 'leer' });
@@ -124,13 +126,13 @@ export class Dashboard {
           this.onCommand('Web', text);
           return json(res, 202, { ok: true });
         }
-        if (req.method === 'POST' && url.pathname === '/autopilot') {
+        if (method === 'POST' && url.pathname === '/autopilot') {
           const body = await readBody(req);
           if (body.paused) this.agent?.cancel();
           this.onAutopilot?.(!!body.paused);
           return json(res, 200, { ok: true });
         }
-        if (req.method === 'POST' && url.pathname === '/stop') {
+        if (method === 'POST' && url.pathname === '/stop') {
           this.agent?.cancel();
           this.publish({ type: 'task', text: 'Abbruch über das Dashboard', time: Date.now() });
           return json(res, 200, { ok: true });

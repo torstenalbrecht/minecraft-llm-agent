@@ -68,6 +68,22 @@ Die 3D-Ansicht läuft auf einem eigenen Port (3007) und wird per iframe eingebet
 
 **Von außen erreichbar machen (z. B. Cloudflare Tunnel):** `WEB_PASSWORD` setzen, sonst kann jeder dem Bot Befehle geben. Das Passwort schützt nur das Dashboard (Port 3000). Die 3D-Ansicht (Port 3007) ist nur lesend, aber ungeschützt. Lege beide hinter Cloudflare Access oder Keycloak, wenn das stört. Ohne weitere Einstellung lädt das Dashboard die 3D-Ansicht vom gleichen Host über `VIEWER_PORT`. Läuft sie unter einer eigenen Domain, setzt du `VIEWER_URL` (siehe unten).
 
+### Ressourcen des Minecraft-Servers
+
+Der Server-Container ist begrenzt. Alle Werte lassen sich in der `.env` ändern:
+
+| Einstellung | Standard | Wirkung |
+|---|---|---|
+| `MC_MEMORY` | `2G` | Java-Heap des Servers |
+| `MC_MEM_LIMIT` | `3g` | Harte Speichergrenze des Containers. Die JVM braucht etwa 1 GB über den Heap hinaus, sonst beendet Docker den Server. |
+| `MC_CPUS` | `2` | CPU-Kerne, auch Bruchteile wie `1.5` |
+| `MC_VIEW_DISTANCE` | `6` | Sichtweite in Chunks (Minecraft-Standard 10). Die 3D-Ansicht nutzt ebenfalls 6. |
+| `MC_SIMULATION_DISTANCE` | `4` | Bereich, in dem Mobs, Pflanzen und Öfen aktiv sind (Standard 10) |
+| `MC_MAX_PLAYERS` | `4` | |
+| `MC_MAX_WORLD_SIZE` | `10000` | Weltgrenze als Radius in Blöcken. Begrenzt, wie viel Welt der Bot beim Erkunden erzeugt und speichert. Für die Kampagne bis zum Drachen nicht unter ca. 3000 gehen, sonst kann die Festung außerhalb liegen. |
+
+Sichtweite und Simulationsdistanz senken die CPU-Last am stärksten. Die Docker-Logs aller Dienste sind auf 3 × 10 MB begrenzt. Den Verbrauch zeigt `docker stats`.
+
 ### Ports und Erreichbarkeit
 
 Im `docker-compose.yml` sind alle Ports nur auf `127.0.0.1` veröffentlicht, Ollama gar nicht. Das ist wichtig, weil Docker veröffentlichte Ports an Host-Firewalls wie `ufw` vorbei freigibt.
