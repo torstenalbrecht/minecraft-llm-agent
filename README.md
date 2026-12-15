@@ -1,33 +1,36 @@
+**English** · [Deutsch](README.de.md)
+
 <img src="assets/icon.svg" width="96" align="right" alt="">
 
 # minecraft-llm-agent
 
-Ein LLM (Claude oder ein lokales Modell über Ollama) spielt Minecraft (Java Edition), und du schaust im Browser zu. Der Bot verbindet sich über **Mineflayer** wie ein normaler Spieler mit einem Server. Ein LLM entscheidet per **Tool-Calling**, was er als Nächstes tut.
+An LLM (Claude or a local model via Ollama) plays Minecraft (Java Edition), and you watch in the browser. The bot connects to a server via **Mineflayer** like a normal player. An LLM decides what it does next via **tool calling**.
 
 ```
- Spieler-Chat / Autopilot
-          │  Auftrag
+ Player chat / autopilot
+          │  task
           ▼
-   ┌─────────────┐   Beobachtung (Text)  ┌──────────┐
+   ┌─────────────┐   observation (text)  ┌──────────┐
    │   Agent     │ ────────────────────▶ │   LLM    │
-   │ (Schleife)  │ ◀──────────────────── │ (Ollama) │
-   └─────────────┘     Tool-Calls        └──────────┘
+   │   (loop)    │ ◀──────────────────── │ (Ollama) │
+   └─────────────┘      tool calls       └──────────┘
           │  go_to, collect_block, craft, attack …
           ▼
-   Mineflayer + Pathfinder ──▶ Minecraft-Server
+   Mineflayer + Pathfinder ──▶ Minecraft server
 ```
 
-## Schnellstart (alles in Docker)
+## Quick start (everything in Docker)
 
 ```bash
 cp .env.example .env
 docker compose up -d minecraft ollama
-docker compose exec ollama ollama pull qwen2.5:14b   # oder ein anderes Modell mit Tool-Calling
+docker compose exec ollama ollama pull qwen2.5:14b   # or another model with tool calling
 docker compose up -d agent
 docker compose logs -f agent
 ```
 
-Dashboard öffnen: **http://localhost:3000**. Dann mit dem Minecraft-Client (1.21.4) auf `localhost` verbinden und in den Chat schreiben:
+Open the dashboard: **http://localhost:3000**. Then connect to `localhost` with the Minecraft client (1.21.4) and type into the chat
+(example tasks in German: collect 5 wood, build yourself a wooden pickaxe, follow me, stop):
 
 ```
 !sammle 5 Holz
@@ -36,76 +39,76 @@ Dashboard öffnen: **http://localhost:3000**. Dann mit dem Minecraft-Client (1.2
 !stop
 ```
 
-Oder flüstern: `/msg LLMBot komm zu mir`.
+Or whisper: `/msg LLMBot komm zu mir` ("come to me").
 
-## Mit Claude (Anthropic) statt Ollama
+## With Claude (Anthropic) instead of Ollama
 
-In der `.env`:
+In `.env`:
 
 ```env
 LLM_PROVIDER=anthropic
 ANTHROPIC_API_KEY=sk-ant-...
-LLM_MODEL=claude-haiku-5-5      # oder claude-sonnet-5-5 für bessere Planung
+LLM_MODEL=claude-haiku-5-5      # or claude-sonnet-5-5 for better planning
 ```
 
-Dann reicht `docker compose up -d minecraft agent`. Ollama wird nicht gebraucht.
+Then `docker compose up -d minecraft agent` is enough. Ollama isn't needed.
 
-Der Bot nutzt die native Messages-API mit Tool-Use. System-Prompt und Tool-Definitionen werden per Prompt-Caching zwischengespeichert. **Kosten:** Jeder Schritt schickt den bisherigen Verlauf des Auftrags mit. Ein Auftrag mit 25 Schritten sind also 25 API-Aufrufe mit wachsendem Kontext. Im autonomen Modus laufen ständig neue Aufträge. Leg in der Anthropic-Console ein Ausgabenlimit fest.
+The bot uses the native Messages API with tool use. The system prompt and tool definitions are cached via prompt caching. **Cost:** every step sends the task's history so far. A task with 25 steps means 25 API calls with a growing context. In autonomous mode new tasks run all the time. Set a spending limit in the Anthropic Console.
 
-## Zuschauen im Browser
+## Watching in the browser
 
-Das Dashboard läuft auf **http://localhost:3000** und zeigt:
+The dashboard runs at **http://localhost:3000** and shows:
 
-- **3D-Ansicht** der Welt um den Bot (prismarine-viewer), mit eingezeichnetem geplanten Laufweg. Die Kamera folgt dem Bot ständig, auch unter Tage. Drehen und Zoomen mit der Maus bleiben erhalten.
-- **Live-Log:** Gedanken des LLM (violett), ausgeführte Aktionen mit Ergebnis (gelb), Chat, Erfolg/Fehler
-- **Status:** Leben, Hunger, Position, Dimension, Tag/Nacht, Werkzeug in der Hand, Inventar, aktueller Auftrag mit Schrittfortschritt
-- **Kampagne:** Meilensteine mit Häkchen, aktuelle Etappe, Tode, Pause-Knopf
-- **Verbrauch:** LLM-Aufrufe und Tokens (mit Limit), gespeicherte Skills und Notizen
-- **Code:** Bei jedem `run_code` lässt sich der geschriebene Code aufklappen
-- **Eingabefeld** für Aufträge und einen Stop-Knopf
+- **3D view** of the world around the bot (prismarine-viewer), with the planned path drawn in. The camera follows the bot at all times, even underground. Rotating and zooming with the mouse are preserved.
+- **Live log:** the LLM's thoughts (purple), executed actions with results (yellow), chat, success/errors
+- **Status:** health, hunger, position, dimension, day/night, tool in hand, inventory, current task with step progress
+- **Campaign:** milestones with check marks, current stage, deaths, pause button
+- **Usage:** LLM calls and tokens (with limit), saved skills and notes
+- **Code:** for every `run_code` the written code can be expanded
+- **Input field** for tasks and a stop button
 
-Die 3D-Ansicht läuft auf einem eigenen Port (3007) und wird per iframe eingebettet. Beide Ports müssen also erreichbar sein.
+The 3D view runs on its own port (3007) and is embedded via iframe, so both ports must be reachable.
 
-**Von außen erreichbar machen (z. B. Cloudflare Tunnel):** `WEB_PASSWORD` setzen, sonst kann jeder dem Bot Befehle geben. Das Passwort schützt nur das Dashboard (Port 3000). Die 3D-Ansicht (Port 3007) ist nur lesend, aber ungeschützt. Lege beide hinter Cloudflare Access oder Keycloak, wenn das stört. Ohne weitere Einstellung lädt das Dashboard die 3D-Ansicht vom gleichen Host über `VIEWER_PORT`. Läuft sie unter einer eigenen Domain, setzt du `VIEWER_URL` (siehe unten).
+**Making it reachable from outside (e.g. Cloudflare Tunnel):** set `WEB_PASSWORD`, otherwise anyone can give the bot commands. The password only protects the dashboard (port 3000). The 3D view (port 3007) is read-only but unprotected. Put both behind Cloudflare Access or Keycloak if that bothers you. Without further settings, the dashboard loads the 3D view from the same host via `VIEWER_PORT`. If it runs under its own domain, set `VIEWER_URL` (see below).
 
-### Ressourcen des Minecraft-Servers
+### Minecraft server resources
 
-Der Server-Container ist begrenzt. Alle Werte lassen sich in der `.env` ändern:
+The server container is limited. All values can be changed in `.env`:
 
-| Einstellung | Standard | Wirkung |
+| Setting | Default | Effect |
 |---|---|---|
-| `MC_MEMORY` | `2G` | Java-Heap des Servers |
-| `MC_MEM_LIMIT` | `3g` | Harte Speichergrenze des Containers. Die JVM braucht etwa 1 GB über den Heap hinaus, sonst beendet Docker den Server. |
-| `MC_CPUS` | `2` | CPU-Kerne, auch Bruchteile wie `1.5` |
-| `MC_VIEW_DISTANCE` | `6` | Sichtweite in Chunks (Minecraft-Standard 10). Die 3D-Ansicht nutzt ebenfalls 6. |
-| `MC_SIMULATION_DISTANCE` | `4` | Bereich, in dem Mobs, Pflanzen und Öfen aktiv sind (Standard 10) |
+| `MC_MEMORY` | `2G` | Java heap of the server |
+| `MC_MEM_LIMIT` | `3g` | Hard memory limit of the container. The JVM needs about 1 GB beyond the heap, otherwise Docker kills the server. |
+| `MC_CPUS` | `2` | CPU cores, fractions like `1.5` allowed |
+| `MC_VIEW_DISTANCE` | `6` | View distance in chunks (Minecraft default 10). The 3D view also uses 6. |
+| `MC_SIMULATION_DISTANCE` | `4` | Area in which mobs, plants and furnaces are active (default 10) |
 | `MC_MAX_PLAYERS` | `4` | |
-| `MC_MAX_WORLD_SIZE` | `10000` | Weltgrenze als Radius in Blöcken. Begrenzt, wie viel Welt der Bot beim Erkunden erzeugt und speichert. Für die Kampagne bis zum Drachen nicht unter ca. 3000 gehen, sonst kann die Festung außerhalb liegen. |
+| `MC_MAX_WORLD_SIZE` | `10000` | World border as a radius in blocks. Limits how much world the bot generates and stores while exploring. For the campaign up to the dragon don't go below about 3000, otherwise the stronghold may lie outside. |
 
-Sichtweite und Simulationsdistanz senken die CPU-Last am stärksten. Die Docker-Logs aller Dienste sind auf 3 × 10 MB begrenzt. Den Verbrauch zeigt `docker stats`.
+View and simulation distance reduce CPU load the most. Docker logs of all services are limited to 3 × 10 MB. `docker stats` shows usage.
 
-### Ports und Erreichbarkeit
+### Ports and reachability
 
-Im `docker-compose.yml` sind alle Ports nur auf `127.0.0.1` veröffentlicht, Ollama gar nicht. Das ist wichtig, weil Docker veröffentlichte Ports an Host-Firewalls wie `ufw` vorbei freigibt.
+In `docker-compose.yml` all ports are published on `127.0.0.1` only, Ollama not at all. This matters because Docker opens published ports past host firewalls such as `ufw`.
 
-| Einstellung (.env) | Standard | Wirkung |
+| Setting (.env) | Default | Effect |
 |---|---|---|
-| `WEB_BIND` | `127.0.0.1` | Dashboard und 3D-Ansicht |
-| `MC_BIND` | `127.0.0.1` | Minecraft-Server (zum Zuschauen mit dem eigenen Client) |
+| `WEB_BIND` | `127.0.0.1` | Dashboard and 3D view |
+| `MC_BIND` | `127.0.0.1` | Minecraft server (to watch with your own client) |
 
-Auf einem entfernten Server erreichst du alles per SSH-Tunnel, ohne einen Port zu öffnen:
+On a remote server you can reach everything via an SSH tunnel without opening a port:
 
 ```bash
-ssh -L 3000:127.0.0.1:3000 -L 3007:127.0.0.1:3007 -L 25565:127.0.0.1:25565 dein-server
+ssh -L 3000:127.0.0.1:3000 -L 3007:127.0.0.1:3007 -L 25565:127.0.0.1:25565 your-server
 ```
 
-Mit cloudflared als Container im selben Compose-Netz brauchst du gar keine veröffentlichten Ports: den `ports`-Block beim Agenten entfernen und den Tunnel auf `http://agent:3000` und `http://agent:3007` zeigen lassen.
+With cloudflared as a container in the same Compose network you don't need any published ports at all: remove the `ports` block of the agent and point the tunnel at `http://agent:3000` and `http://agent:3007`.
 
-Ohne Docker lauschen Dashboard und 3D-Ansicht auf allen Netzwerkschnittstellen (die Bibliothek der 3D-Ansicht lässt sich nicht auf eine Adresse begrenzen). Dort schützt dich nur die Firewall des Rechners.
+Without Docker, dashboard and 3D view listen on all network interfaces (the 3D view library can't be bound to a single address). There, only the machine's firewall protects you.
 
-### Dashboard und 3D-Ansicht auf getrennten Domains
+### Dashboard and 3D view on separate domains
 
-Beispiel mit Cloudflare Tunnel:
+Example with Cloudflare Tunnel:
 
 ```env
 VIEWER_URL=https://mc-view.example.com/
@@ -114,92 +117,92 @@ VIEWER_URL=https://mc-view.example.com/
 ```yaml
 # cloudflared config.yml
 ingress:
-  - hostname: mc.example.com        # Dashboard
+  - hostname: mc.example.com        # dashboard
     service: http://localhost:3000
-  - hostname: mc-view.example.com   # 3D-Ansicht (WebSocket, funktioniert über den Tunnel)
+  - hostname: mc-view.example.com   # 3D view (WebSocket, works through the tunnel)
     service: http://localhost:3007
   - service: http_status:404
 ```
 
-Hinweise:
-- Die Seite muss über **https** laufen, wenn das Dashboard per https erreichbar ist. Sonst blockiert der Browser das iframe als „Mixed Content“.
-- Am einfachsten sind zwei Subdomains derselben Domain wie oben. Läuft die 3D-Ansicht hinter einem Login (z. B. Cloudflare Access), gelten die Login-Cookies dann für beide Seiten. Viele Login-Seiten lassen sich aber nicht im iframe anzeigen. Melde dich deshalb einmal über „in eigenem Tab öffnen“ an, danach lädt die Ansicht auch im Dashboard.
-- Bei komplett verschiedenen Domains blockieren Browser oft Cookies im iframe. Ohne Login auf der 3D-Ansicht ist das egal.
+Notes:
+- The page must be served over **https** if the dashboard is reachable via https. Otherwise the browser blocks the iframe as "mixed content".
+- Two subdomains of the same domain, as above, are easiest. If the 3D view is behind a login (e.g. Cloudflare Access), the login cookies then apply to both pages. Many login pages can't be shown in an iframe, though. So sign in once via "open in its own tab"; after that the view also loads in the dashboard.
+- With completely different domains, browsers often block cookies in the iframe. Without a login on the 3D view that doesn't matter.
 
-## Ohne Docker
+## Without Docker
 
 ```bash
 npm install
-cp .env.example .env    # MC_HOST, LLM_* anpassen
+cp .env.example .env    # adjust MC_HOST, LLM_*
 npm start
 ```
 
-Der Server muss `online-mode=false` haben (bei `MC_AUTH=offline`). Für echte Server `MC_AUTH=microsoft` setzen. Der Login läuft dann per Device-Code in der Konsole.
+The server must have `online-mode=false` (with `MC_AUTH=offline`). For real servers set `MC_AUTH=microsoft`. Sign-in then works via a device code in the console.
 
-Direkt auf dem eigenen Rechner am besten mit `CODE_ENABLED=false` starten (siehe Sicherheit).
+When running directly on your own machine, preferably start with `CODE_ENABLED=false` (see Security).
 
-## Spiel durchspielen (Kampagne)
+## Playing through the game (campaign)
 
 ```env
 MODE=campaign
-CAMPAIGN_TARGET=diamond_pickaxe   # erster realistischer Meilenstein; "dragon" = ganz durchspielen
-MAX_TOTAL_TOKENS=5000000          # Kostenbremse
+CAMPAIGN_TARGET=diamond_pickaxe   # first realistic milestone; "dragon" = play all the way through
+MAX_TOTAL_TOKENS=5000000          # cost brake
 ```
 
-Der Bot arbeitet einen Etappenplan mit 18 Meilensteinen ab:
+The bot works through a stage plan with 18 milestones:
 
-> Holz → Werkbank → Holzspitzhacke → Steinwerkzeug → Ofen & Kohle → Eisen → Eisenausrüstung → Wassereimer → Diamanten → **Diamantspitzhacke** → Obsidian → Nether → Lohenruten → Enderperlen → Enderaugen → Festung → End → **Enderdrache**
+> Wood → crafting table → wooden pickaxe → stone tools → furnace & coal → iron → iron gear → water bucket → diamonds → **diamond pickaxe** → obsidian → Nether → blaze rods → ender pearls → eyes of ender → stronghold → End → **Ender Dragon**
 
-So funktioniert es:
+How it works:
 
-- **Erkennung:** Meilensteine werden automatisch am Spielzustand erkannt (Inventar, Rüstung, Dimension, Blöcke in der Nähe, Tod des Drachen) und in `data/state.json` gespeichert. Der Fortschritt bleibt bei Tod und Neustart erhalten.
-- **Aufträge:** Zu jeder Etappe bekommt das LLM einen Auftrag mit Strategie-Hinweis und den nächsten Zielen. Scheitert es mehrfach an derselben Etappe, wird es aufgefordert, einen anderen Ansatz zu wählen.
-- **Code als Aktion:** Mit `run_code` schreibt das LLM eigenes Mineflayer-JavaScript, etwa für Treppen nach unten, Branch-Mining, das Portal oder Enderaugen. Darin stehen die festen Werkzeuge als `actions.*` zur Verfügung. So haben auch die Agenten gearbeitet, die den Enderdrachen besiegt haben.
-- **Skill-Bibliothek:** Funktionierender Code wird mit `save_skill` gespeichert und ist danach als `skills.name(args)` aufrufbar, auch nach Neustarts. Nutzung und Fehler werden mitgezählt, damit das LLM schlechte Skills verbessert.
-- **Gedächtnis:** Notizen (`remember`) für Basis, Portal, Gefahren und Festung, ein Journal der letzten Aufträge und die Tode mit Ort und Ursache. Nach einem Tod wird das LLM auf die liegengebliebenen Items hingewiesen.
-- **Steuerung:** `!pause` / `!weiter` im Chat oder den Pause-Knopf im Dashboard. Ein eigener Auftrag unterbricht die Kampagne. Danach macht sie weiter.
+- **Detection:** milestones are detected automatically from the game state (inventory, armour, dimension, blocks nearby, the dragon's death) and stored in `data/state.json`. Progress survives deaths and restarts.
+- **Tasks:** for each stage the LLM gets a task with a strategy hint and the next goals. If it fails several times at the same stage, it is asked to choose a different approach.
+- **Code as action:** with `run_code` the LLM writes its own Mineflayer JavaScript, e.g. for stairs down, branch mining, the portal or eyes of ender. The fixed tools are available in it as `actions.*`. That's how the agents that defeated the Ender Dragon worked too.
+- **Skill library:** working code is saved with `save_skill` and can then be called as `skills.name(args)`, even after restarts. Usage and errors are counted so the LLM improves bad skills.
+- **Memory:** notes (`remember`) for base, portal, dangers and stronghold, a journal of the last tasks and the deaths with place and cause. After a death the LLM is pointed to the items left behind.
+- **Control:** `!pause` / `!weiter` (resume) in chat or the pause button in the dashboard. Your own task interrupts the campaign; afterwards it continues.
 
-**Realistische Erwartungen:** Die Diamantspitzhacke ist ein ehrgeiziges, aber erreichbares Ziel. Der Weg bis zum Drachen ist ein Langzeitexperiment mit vielen Stunden Laufzeit, vielen Toden und erheblichen API-Kosten. Ein lokales Modell schafft die frühen Etappen; für den Nether und das End braucht es ein starkes Modell (z. B. `claude-sonnet-5-5`).
+**Realistic expectations:** the diamond pickaxe is an ambitious but achievable goal. The way to the dragon is a long-term experiment with many hours of runtime, many deaths and considerable API costs. A local model manages the early stages; the Nether and the End need a strong model (e.g. `claude-sonnet-5-5`).
 
-Neu anfangen: das Volume bzw. den Ordner `data/` löschen. Nur die Skills behalten: `data/state.json` löschen.
+Start over: delete the volume or the `data/` folder. To keep only the skills: delete `data/state.json`.
 
-### Sicherheit
+### Security
 
-Das LLM führt selbst geschriebenen Code aus. `node:vm` ist **keine** Sicherheitsgrenze, der Code hat im Zweifel die Rechte des Node-Prozesses. Deshalb ist der Agent-Container abgeschottet: Dateisystem nur lesbar (außer `/data`), keine Linux-Capabilities, Speicher- und Prozesslimit. Starte den Bot mit `CODE_ENABLED=true` nicht direkt auf deinem Rechner, sondern nur im Container. Mit `CODE_ENABLED=false` gibt es nur die festen Werkzeuge.
+The LLM runs code it wrote itself. `node:vm` is **not** a security boundary; the code may end up with the rights of the Node process. That's why the agent container is locked down: read-only file system (except `/data`), no Linux capabilities, memory and process limits. Don't run the bot with `CODE_ENABLED=true` directly on your machine, only in the container. With `CODE_ENABLED=false` only the fixed tools are available.
 
-## Frei spielen
+## Free play
 
-`MODE=autonomous`: Wenn kein Auftrag läuft, setzt sich der Bot selbst ein nächstes Teilziel, ohne festen Plan.
+`MODE=autonomous`: when no task is running, the bot sets itself the next sub-goal, without a fixed plan.
 
-## Werkzeuge des LLM
+## The LLM's tools
 
-| Tool | Funktion |
+| Tool | Function |
 |---|---|
-| `look_around` | Position, Biom, Tageszeit, HP/Hunger, Inventar, Blöcke & Entities in der Nähe |
-| `go_to`, `go_to_entity`, `follow_player`, `explore` | Bewegung per Pathfinding |
-| `collect_block` | Blöcke abbauen und Drops einsammeln (`log` = jedes Holz) |
-| `craft` | Craften, nutzt eine Werkbank in der Nähe. Meldet fehlende Zutaten. |
-| `smelt` | Im Ofen schmelzen/braten, platziert bei Bedarf einen Ofen und wählt den Brennstoff |
-| `place_block`, `equip`, `attack`, `eat` | Platzieren, ausrüsten, kämpfen, essen |
-| `run_code` | Eigenes Mineflayer-JavaScript ausführen (Zeitlimit, Abbruch) |
-| `save_skill` | Erprobten Code als wiederverwendbare Fähigkeit speichern |
-| `remember` | Dauerhafte Notiz (Orte, Gefahren, Pläne) |
-| `chat`, `stop`, `done` | Kommunikation und Ablaufsteuerung |
+| `look_around` | Position, biome, time of day, HP/hunger, inventory, blocks & entities nearby |
+| `go_to`, `go_to_entity`, `follow_player`, `explore` | Movement via pathfinding |
+| `collect_block` | Mine blocks and pick up drops (`log` = any wood) |
+| `craft` | Crafting, uses a nearby crafting table. Reports missing ingredients. |
+| `smelt` | Smelt/cook in a furnace, places a furnace if needed and picks the fuel |
+| `place_block`, `equip`, `attack`, `eat` | Place, equip, fight, eat |
+| `run_code` | Run its own Mineflayer JavaScript (time limit, abort) |
+| `save_skill` | Save proven code as a reusable skill |
+| `remember` | Persistent note (places, dangers, plans) |
+| `chat`, `stop`, `done` | Communication and flow control |
 
-Die Wahrnehmung meldet zusätzlich Dimension, Rüstung, Feinde in der Nähe und die nächsten wichtigen Blöcke (Erze, Lava, Wasser, Portale, Festungsrahmen …).
+Perception additionally reports dimension, armour, enemies nearby and the nearest important blocks (ores, lava, water, portals, stronghold frames …).
 
-Neue feste Fähigkeiten in `src/tools.js` ergänzen: `name`, `description`, JSON-Schema und `run(bot, args, ctx)`. Das LLM sieht sie automatisch.
+Add new fixed skills in `src/tools.js`: `name`, `description`, JSON schema and `run(bot, args, ctx)`. The LLM sees them automatically.
 
-Reflex ohne LLM: Bei Hunger < 14 isst der Bot automatisch, solange kein Auftrag läuft.
+Reflex without the LLM: with hunger < 14 the bot eats automatically while no task is running.
 
-## Modellwahl
+## Choosing a model
 
-Wichtig ist zuverlässiges Tool-Calling. Empfehlungen (nicht gegen einen echten Server gebenchmarkt):
+Reliable tool calling is what matters. Recommendations (not benchmarked against a real server):
 
-- **lokal:** `qwen2.5:14b` (guter Kompromiss), `qwen2.5:7b` / `llama3.1:8b` (schneller, macht mehr Fehler)
-- **API:** jedes OpenAI-kompatible Endpoint (`LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`)
+- **local:** `qwen2.5:14b` (good compromise), `qwen2.5:7b` / `llama3.1:8b` (faster, makes more mistakes)
+- **API:** any OpenAI-compatible endpoint (`LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`)
 
-Kleine Modelle verlieren bei langen Ketten den Faden. Gib ihnen dann kleinere Aufträge oder setz `MAX_STEPS` niedriger.
+Small models lose the thread on long chains. Give them smaller tasks or set `MAX_STEPS` lower.
 
 ## Tests
 
@@ -207,27 +210,27 @@ Kleine Modelle verlieren bei langen Ketten den Faden. Gib ihnen dann kleinere Au
 npm test
 ```
 
-Die Tests prüfen die Agent-Schleife, Code-Ausführung (Zeitlimit, Abbruch, Fehlerzeilen), Skills, Meilenstein-Erkennung, Persistenz, Kontextkürzung, Token-Budget, die Übersetzung ins Anthropic-Format (mit gemocktem API-Aufruf) und das Dashboard. Ein Minecraft-Server ist dafür nicht nötig.
+The tests check the agent loop, code execution (time limit, abort, error lines), skills, milestone detection, persistence, context trimming, token budget, the translation to the Anthropic format (with a mocked API call) and the dashboard. No Minecraft server is needed for this.
 
-## Projektstruktur
+## Project structure
 
 ```
-src/index.js       Bot-Start, Chat-Steuerung, Autopilot, Reconnect
-src/agent.js       Beobachten → LLM → Tools → Ergebnis-Schleife
-src/tools.js       Fähigkeiten (Mineflayer-Aktionen)
-src/perception.js  Spielzustand → Text
-src/campaign.js    Etappenplan mit Meilenstein-Erkennung und Strategie-Hinweisen
-src/coderunner.js  Ausführung von LLM-Code (vm, Zeitlimit, Abbruch, Skills)
-src/store.js       Skill-Bibliothek und Spielstand auf der Platte
-scripts/patch-viewer.cjs  Kamera-Verfolgung für die 3D-Ansicht (läuft nach npm install)
-src/llm.js         LLM-Clients: OpenAI-kompatibel (Ollama …) und Anthropic
-src/dashboard.js   Web-Dashboard (HTTP + Server-Sent Events)
-public/index.html  Dashboard-Oberfläche
+src/index.js       bot start, chat control, autopilot, reconnect
+src/agent.js       observe → LLM → tools → result loop
+src/tools.js       skills (Mineflayer actions)
+src/perception.js  game state → text
+src/campaign.js    stage plan with milestone detection and strategy hints
+src/coderunner.js  running LLM code (vm, time limit, abort, skills)
+src/store.js       skill library and game state on disk
+scripts/patch-viewer.cjs  camera tracking for the 3D view (runs after npm install)
+src/llm.js         LLM clients: OpenAI-compatible (Ollama …) and Anthropic
+src/dashboard.js   web dashboard (HTTP + server-sent events)
+public/index.html  dashboard UI
 ```
 
-## Ausbauideen
+## Ideas for later
 
-- **Vision:** Bilder aus `prismarine-viewer` (headless) an Claude geben, damit er Bauwerke beurteilen kann.
-- **Persistentes Gedächtnis:** Journal, Basis-Koordinaten und Kisteninhalt in SQLite/PostgreSQL speichern.
-- **Mehrere Bots**, die sich Etappen teilen (z. B. einer sammelt Lohenruten, einer Enderperlen) und über Chat und gemeinsame Notizen abstimmen.
-- **Vorgefertigte Start-Skills**, damit das LLM nicht alles von Null schreiben muss.
+- **Vision:** feed images from `prismarine-viewer` (headless) to Claude so it can judge buildings.
+- **Persistent memory:** store journal, base coordinates and chest contents in SQLite/PostgreSQL.
+- **Several bots** sharing stages (e.g. one collects blaze rods, one ender pearls) and coordinating via chat and shared notes.
+- **Ready-made starter skills**, so the LLM doesn't have to write everything from scratch.
