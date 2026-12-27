@@ -1,6 +1,6 @@
-// Web-Dashboard: Live-Log der Gedanken/Aktionen, Status, Befehlseingabe.
-// Die 3D-Ansicht kommt von prismarine-viewer (eigener Port) und wird per iframe eingebettet.
-// Keine zusätzlichen Abhängigkeiten: node:http + Server-Sent Events.
+// Web dashboard: live log of thoughts/actions, status, command input.
+// The 3D view comes from prismarine-viewer (its own port) and is embedded by iframe.
+// No additional dependencies: node:http + server-sent events.
 
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -54,7 +54,7 @@ export class Dashboard {
     try {
       extra = this.extra() ?? {};
     } catch {
-      /* egal */
+      /* doesn't matter */
     }
     const bot = this.bot;
     if (!bot?.entity) return { connected: false, model: this.model, ...extra };
@@ -96,12 +96,12 @@ export class Dashboard {
         return res.end('Passwort nötig');
       }
       const url = new URL(req.url, 'http://x');
-      // HEAD wie GET behandeln (z. B. curl -I, Uptime-Checks); Node sendet dann keinen Body
+      // Treat HEAD like GET (e.g. curl -I, uptime checks); Node then sends no body
       const method = req.method === 'HEAD' ? 'GET' : req.method;
       try {
         if (method === 'GET' && url.pathname === '/') {
           const html = (await readFile(path.join(PUBLIC_DIR, 'index.html'), 'utf8')).replace('__VIEWER_PORT__', String(this.viewerPort))
-            // als JS-String-Literal einsetzen; < escapen, damit nichts aus dem <script> ausbricht
+            // insert as a JS string literal; escape < so that nothing breaks out of the <script>
             .replace('__VIEWER_URL__', JSON.stringify(this.viewerUrl || '').replace(/</g, '\\u003c'));
           res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
           return res.end(html);
@@ -144,16 +144,16 @@ export class Dashboard {
       }
     });
 
-    // Status einmal pro Sekunde an alle Browser
+    // Status once per second to all browsers
     setInterval(() => {
       if (this.clients.size) this.send('state', this.state());
     }, 1000);
-    // Keepalive gegen Proxy-Timeouts (z. B. Cloudflare Tunnel)
+    // Keepalive against proxy timeouts (e.g. Cloudflare Tunnel)
     setInterval(() => {
       for (const res of this.clients) res.write(': ping\n\n');
     }, 25_000);
 
-    server.listen(this.port, () => console.log(`[web] Dashboard auf http://localhost:${this.port}`));
+    server.listen(this.port, () => console.log(`[web] Dashboard at http://localhost:${this.port}`));
     return server;
   }
 }

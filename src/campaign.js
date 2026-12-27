@@ -1,11 +1,11 @@
-// Etappenplan zum Durchspielen: von Holz bis zum Enderdrachen.
-// Meilensteine werden aus dem Spielzustand erkannt und dauerhaft gespeichert.
-// Hinweise gelten für Java Edition ab 1.18 (neue Höhen, Deepslate).
+// Stage plan for playing through the game: from wood to the ender dragon.
+// Milestones are detected from the game state and stored permanently.
+// The hints apply to Java Edition from 1.18 (new heights, deepslate).
 
 const has = (bot, pred, min = 1) =>
   bot.inventory.items().filter((i) => pred(i.name)).reduce((s, i) => s + i.count, 0) >= min;
 const hasItem = (bot, name, min = 1) => has(bot, (n) => n === name, min);
-// alle Slots inkl. angezogener Rüstung und Zweithand
+// all slots incl. worn armour and off-hand
 const anyEquipped = (bot, pred) => (bot.inventory.slots ?? bot.inventory.items()).some((i) => i && pred(i.name));
 const dimension = (bot) => String(bot.game?.dimension || '').replace('minecraft:', '');
 
@@ -117,7 +117,7 @@ export const MILESTONES = [
   {
     id: 'dragon',
     title: 'Enderdrache besiegt',
-    check: () => false, // wird über das entityDead-Event gesetzt
+    check: () => false, // is set by the entityDead event
     hint: 'Zuerst die End-Kristalle auf den Obsidiansäulen zerstören (Pfeile oder hochbauen). Danach den Drachen schlagen, wenn er auf dem Brunnen in der Mitte landet. Nicht ins Leere fallen!',
   },
 ];
@@ -137,14 +137,14 @@ export class Campaign {
   mark(id) {
     if (this.achieved(id)) return false;
     this.state.data.milestones[id] = new Date().toISOString();
-    // Spätere Etappe erreicht -> frühere gelten als erledigt
+    // Later stage reached -> earlier ones count as done
     const i = MILESTONES.findIndex((m) => m.id === id);
     for (const m of MILESTONES.slice(0, i)) this.state.data.milestones[m.id] ??= this.state.data.milestones[id];
     this.state.save();
     return true;
   }
 
-  // Prüft den Spielzustand, liefert neu erreichte Meilensteine
+  // Checks the game state, returns newly reached milestones
   check(bot, mcData) {
     const fresh = [];
     for (const m of MILESTONES) {
@@ -152,7 +152,7 @@ export class Campaign {
       try {
         if (m.check(bot, mcData) && this.mark(m.id)) fresh.push(m);
       } catch {
-        /* Prüfung kann vor dem Laden der Welt fehlschlagen */
+        /* the check can fail before the world has loaded */
       }
     }
     return fresh;

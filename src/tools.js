@@ -1,5 +1,5 @@
-// Fähigkeiten ("Skills"), die das LLM per Tool-Call auslösen kann.
-// Jede Funktion gibt einen kurzen Ergebnistext zurück, den das LLM wieder liest.
+// Abilities ("skills") that the LLM can trigger by tool call.
+// Every function returns a short result text that the LLM reads again.
 
 import pathfinderPkg from 'mineflayer-pathfinder';
 import { Vec3 } from 'vec3';
@@ -18,7 +18,7 @@ function withTimeout(promise, ms, label) {
   ]).finally(() => clearTimeout(t));
 }
 
-// Löst ungenaue Namen auf: "log" -> alle *_log, "holz" ist Sache des LLM.
+// Resolves inexact names: "log" -> all *_log, "holz" (German for wood) is up to the LLM.
 function resolveBlockIds(mcData, name) {
   const n = name.toLowerCase().trim().replace(/^minecraft:/, '').replace(/\s+/g, '_');
   if (mcData.blocksByName[n]) return [mcData.blocksByName[n].id];
@@ -141,7 +141,7 @@ export const tools = [
       if (useTable && bot.entity.position.distanceTo(useTable.position) > 4) {
         await withTimeout(bot.pathfinder.goto(new goals.GoalNear(useTable.position.x, useTable.position.y, useTable.position.z, 2)), 30_000, 'zur Werkbank');
       }
-      // So oft wie möglich, höchstens count
+      // As often as possible, at most count
       let crafted = 0;
       for (let i = 0; i < count; i++) {
         const r = bot.recipesFor(it.id, null, 1, useTable)[0];
@@ -176,7 +176,7 @@ export const tools = [
               await bot.placeBlock(below, new Vec3(0, 1, 0));
               return `"${item.name}" platziert bei ${target.x}, ${target.y}, ${target.z}.`;
             } catch {
-              /* nächste Position probieren */
+              /* try the next position */
             }
           }
         }
@@ -292,7 +292,7 @@ export const tools = [
         await withTimeout(bot.pathfinder.goto(new goals.GoalNear(block.position.x, block.position.y, block.position.z, 2)), 30_000, 'zum Ofen');
       }
       const n = Math.min(count, input.count);
-      // Brennwert in "Items pro Brennstoff"
+      // fuel value in "items per fuel"
       const FUEL = { coal: 8, charcoal: 8, coal_block: 80, blaze_rod: 12, lava_bucket: 100 };
       const fuelValue = (name) => FUEL[name] ?? (/_planks$|_log$|_wood$/.test(name) ? 1.5 : /stick/.test(name) ? 0.5 : 0);
       const fuelItem = fuel

@@ -1,4 +1,4 @@
-// Die Denkschleife: Beobachten -> LLM entscheidet -> Tool/Code ausführen -> Ergebnis zurück -> ...
+// The thinking loop: observe -> LLM decides -> run tool/code -> result back -> ...
 
 import { EventEmitter } from 'node:events';
 import { toolSchemas, toolsByName } from './tools.js';
@@ -42,7 +42,7 @@ export class Agent extends EventEmitter {
       runner = null,
       skillStore = null,
       stateStore = null,
-      maxTotalTokens = 0, // 0 = unbegrenzt
+      maxTotalTokens = 0, // 0 = unlimited
       maxMessages = 60,
       keepMessages = 36,
     } = {},
@@ -51,13 +51,13 @@ export class Agent extends EventEmitter {
     Object.assign(this, { bot, llm, mcData, maxSteps, observe, log, runner, skillStore, stateStore, maxTotalTokens, maxMessages, keepMessages });
     this.busy = false;
     this.cancelled = false;
-    this.journal = []; // Fallback ohne StateStore
+    this.journal = []; // fallback without a StateStore
     this.lastActivity = Date.now();
     this.task = null;
     this.step = 0;
   }
 
-  // Ereignis für Konsole + Dashboard
+  // event for the console + dashboard
   emitEvent(type, text, extra = {}) {
     if (type !== 'tool_start') this.log(`[${type}] ${text}`);
     this.emit('event', { type, text, time: Date.now(), ...extra });
@@ -93,8 +93,8 @@ export class Agent extends EventEmitter {
     return parts.join('\n\n');
   }
 
-  // Alte Schritte ausblenden, damit der Kontext (und die Kosten) nicht endlos wachsen.
-  // Geschnitten wird immer vor einer user-Nachricht, damit kein tool_result ohne tool_call übrig bleibt.
+  // Drop old steps so that the context (and the cost) doesn't grow forever.
+  // It is always cut before a user message so that no tool_result is left without its tool_call.
   trim(messages) {
     if (messages.length <= this.maxMessages) return;
     let cut = messages.length - this.keepMessages;

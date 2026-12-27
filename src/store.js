@@ -1,5 +1,5 @@
-// Dauerhafter Zustand auf der Platte: Skills, Meilensteine, Notizen, Tode, Journal.
-// Überlebt Tode, Reconnects und Neustarts des Containers (Volume auf DATA_DIR).
+// Permanent state on disk: skills, milestones, notes, deaths, journal.
+// Survives deaths, reconnects and restarts of the container (volume at DATA_DIR).
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -20,7 +20,7 @@ function writeJsonAtomic(file, data) {
 }
 
 // ---------------------------------------------------------------------------
-// Skill-Bibliothek: vom LLM geschriebene, wiederverwendbare JS-Funktionen
+// Skill library: reusable JS functions written by the LLM
 // ---------------------------------------------------------------------------
 export class SkillStore {
   constructor(dir) {
@@ -48,7 +48,7 @@ export class SkillStore {
   save({ name, description, code }) {
     if (!SkillStore.validName(name)) throw new Error('Ungültiger Name (nur Buchstaben, Ziffern, _; 2–41 Zeichen)');
     if (!description || !code) throw new Error('description und code sind Pflicht');
-    // Syntaxprüfung, bevor etwas gespeichert wird
+    // Syntax check before anything is stored
     new vm.Script(`(async function (args = {}) {\n${code}\n})`, { filename: `skill:${name}` });
     const old = this.get(name);
     const skill = {
@@ -81,7 +81,7 @@ export class SkillStore {
     return true;
   }
 
-  // Kurzfassung für den Prompt
+  // Short version for the prompt
   summary() {
     const skills = this.list();
     if (!skills.length) return 'noch keine';
@@ -90,15 +90,15 @@ export class SkillStore {
 }
 
 // ---------------------------------------------------------------------------
-// Spielstand: Meilensteine, Notizen, Tode, Journal, Token-Verbrauch
+// Game state: milestones, notes, deaths, journal, token usage
 // ---------------------------------------------------------------------------
 export class StateStore {
   constructor(dir) {
     fs.mkdirSync(dir, { recursive: true });
     this.file = path.join(dir, 'state.json');
     this.data = {
-      milestones: {}, // id -> ISO-Zeit des Erreichens
-      notes: {}, // frei vom LLM gesetzte Notizen (Basis, Portal, Festung …)
+      milestones: {}, // id -> ISO time when it was reached
+      notes: {}, // notes set freely by the LLM (base, portal, stronghold …)
       deaths: [],
       journal: [],
       usage: { calls: 0, input: 0, output: 0 },
@@ -142,7 +142,7 @@ export class StateStore {
     u.calls += 1;
     u.input += input;
     u.output += output;
-    // nicht bei jedem Aufruf auf die Platte – alle 5 Aufrufe reicht
+    // not to disk on every call – every 5 calls is enough
     if (u.calls % 5 === 0) this.save();
   }
 }

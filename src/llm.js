@@ -1,6 +1,6 @@
-// LLM-Clients mit einheitlicher Schnittstelle:
+// LLM clients with a uniform interface:
 //   await llm.chat(messages, toolSchemas) -> { content, toolCalls, historyEntry }
-// Der Verlauf wird intern im OpenAI-Format geführt. Der Anthropic-Client übersetzt ihn.
+// Internally the history is kept in the OpenAI format. The Anthropic client translates it.
 
 export function createLLM(env = process.env) {
   const provider = (env.LLM_PROVIDER || 'openai').toLowerCase();
@@ -27,8 +27,8 @@ function optionalNumber(v) {
   return Number.isFinite(n) ? n : undefined;
 }
 
-// Manche Modelle lehnen einzelne Parameter (z. B. temperature) ab. Dann einmal ohne
-// diesen Parameter wiederholen und ihn für alle weiteren Aufrufe weglassen.
+// Some models reject single parameters (e.g. temperature). Then repeat once without
+// this parameter and leave it out of all further calls.
 async function postWithParamFallback(client, url, headers, body, timeoutMs) {
   try {
     return await postJson(url, headers, body, timeoutMs);
@@ -37,7 +37,7 @@ async function postWithParamFallback(client, url, headers, body, timeoutMs) {
       (p) => p in body && err.status === 400 && err.message.includes(p),
     );
     if (!rejected) throw err;
-    console.warn(`[llm] Modell lehnt "${rejected}" ab – wird ab jetzt weggelassen.`);
+    console.warn(`[llm] Model rejects "${rejected}" – it is left out from now on.`);
     client.dropParams.add(rejected);
     const { [rejected]: _drop, ...rest } = body;
     return postJson(url, headers, rest, timeoutMs);
@@ -72,7 +72,7 @@ async function postJson(url, headers, body, timeoutMs) {
 }
 
 // ---------------------------------------------------------------------------
-// OpenAI-kompatibel: Ollama (/v1), OpenAI, vLLM, LM Studio, OpenRouter …
+// OpenAI-compatible: Ollama (/v1), OpenAI, vLLM, LM Studio, OpenRouter …
 // ---------------------------------------------------------------------------
 export class OpenAICompatLLM {
   constructor({ baseUrl, apiKey, model, temperature, timeoutMs = 120_000 }) {
@@ -94,7 +94,7 @@ export class OpenAICompatLLM {
       this.timeoutMs,
     );
     const msg = data.choices?.[0]?.message;
-    if (!msg) throw new Error('LLM-Antwort ohne message');
+    if (!msg) throw new Error('LLM response without a message');
     return {
       ...normalizeMessage(msg),
       usage: { input: data.usage?.prompt_tokens ?? 0, output: data.usage?.completion_tokens ?? 0 },
@@ -107,13 +107,13 @@ export class OpenAICompatLLM {
 // ---------------------------------------------------------------------------
 export class AnthropicLLM {
   constructor({ apiKey, model, baseUrl = 'https://api.anthropic.com', maxTokens = 4096, temperature, timeoutMs = 120_000 }) {
-    if (!apiKey) throw new Error('ANTHROPIC_API_KEY fehlt');
+    if (!apiKey) throw new Error('ANTHROPIC_API_KEY is missing');
     this.provider = 'anthropic';
     this.apiKey = apiKey;
     this.model = model;
     this.baseUrl = baseUrl.replace(/\/$/, '');
     this.maxTokens = maxTokens;
-    this.temperature = temperature; // undefined = Standard des Modells
+    this.temperature = temperature; // undefined = the model's default
     this.timeoutMs = timeoutMs;
     this.dropParams = new Set();
   }
@@ -125,7 +125,7 @@ export class AnthropicLLM {
       description: t.function.description,
       input_schema: t.function.parameters,
     }));
-    // Prompt-Caching: System-Prompt + Tool-Definitionen ändern sich nie -> günstiger
+    // Prompt caching: the system prompt + tool definitions never change -> cheaper
     if (anthropicTools.length) anthropicTools[anthropicTools.length - 1].cache_control = { type: 'ephemeral' };
 
     const data = await postWithParamFallback(
@@ -146,8 +146,8 @@ export class AnthropicLLM {
   }
 }
 
-// OpenAI-Verlauf -> Anthropic-Format (system separat, tool_use/tool_result-Blöcke,
-// aufeinanderfolgende Nachrichten derselben Rolle werden zusammengeführt).
+// OpenAI history -> Anthropic format (system separate, tool_use/tool_result blocks,
+// consecutive messages of the same role are merged).
 export function toAnthropicMessages(messages) {
   let system = '';
   const out = [];
@@ -195,7 +195,7 @@ export function fromAnthropicResponse(data) {
 }
 
 // ---------------------------------------------------------------------------
-// Gemeinsame Hilfsfunktionen
+// Shared helper functions
 // ---------------------------------------------------------------------------
 export function normalizeMessage(msg) {
   const toolCalls = (msg.tool_calls || []).map((tc, i) => ({

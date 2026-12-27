@@ -141,7 +141,7 @@
 </div>
 <script>
   const $ = (id) => document.getElementById(id);
-  // VIEWER_URL gesetzt -> eigene Domain/Adresse, sonst gleicher Host mit VIEWER_PORT
+  // VIEWER_URL set -> separate domain/address, otherwise the same host with VIEWER_PORT
   const VIEWER_URL = __VIEWER_URL__;
   $('viewer').src = VIEWER_URL || `${location.protocol}//${location.hostname}:__VIEWER_PORT__/`;
   $('openViewer').href = $('viewer').src;
@@ -152,7 +152,7 @@
   const fmtNum = (n) => n >= 1e6 ? (n / 1e6).toFixed(2) + ' M' : n >= 1e3 ? (n / 1e3).toFixed(1) + ' k' : String(n);
 
   function addEvent(e) {
-    if (e.type === 'tool_start') return; // nur das Ergebnis anzeigen
+    if (e.type === 'tool_start') return; // only show the result
     const div = document.createElement('div');
     div.className = `ev ${e.type}${e.type === 'done' && !e.success ? ' fail' : ''}`;
     div.innerHTML =

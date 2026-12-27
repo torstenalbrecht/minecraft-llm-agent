@@ -1,9 +1,9 @@
-// Führt vom LLM geschriebenen Mineflayer-Code aus ("Code als Aktion").
+// Runs Mineflayer code written by the LLM ("code as action").
 //
-// WICHTIG: node:vm ist KEINE Sicherheitsgrenze. Der Code kann theoretisch aus dem
-// Kontext ausbrechen und hat dann die Rechte des Node-Prozesses. Deshalb läuft der
-// Agent nur im abgeschotteten Docker-Container (siehe docker-compose.yml).
-// vm dient hier nur für saubere Globals, Zeitlimits und Abbruch.
+// IMPORTANT: node:vm is NOT a security boundary. In theory the code can break out of the
+// context and then has the rights of the Node process. That is why the
+// agent only runs in the isolated Docker container (see docker-compose.yml).
+// Here vm only serves for clean globals, time limits and aborting.
 
 import vm from 'node:vm';
 import { Vec3 } from 'vec3';
@@ -27,8 +27,8 @@ function fmt(v) {
   }
 }
 
-// Bot-Proxy: wirft nach einem Abbruch bei jedem Zugriff, damit hängengebliebene
-// Schleifen eines alten Programms nicht weiter den Bot steuern.
+// Bot proxy: after an abort it throws on every access so that stuck
+// loops of an old program don't keep controlling the bot.
 function guard(target, state) {
   return new Proxy(target, {
     get(t, prop) {
@@ -98,7 +98,7 @@ export class CodeRunner {
       clearTimeout,
     });
 
-    // Gespeicherte Skills im selben Kontext als Funktionen bereitstellen
+    // Provide stored skills as functions in the same context
     for (const s of this.skillStore?.list() ?? []) {
       try {
         const fn = new vm.Script(`(async function ${s.name}(args = {}) {\n${s.code}\n})`, {
@@ -122,7 +122,7 @@ export class CodeRunner {
   }
 
   async run(code, { timeoutMs = this.timeoutMs } = {}) {
-    this.abort(); // altes Programm sicher beenden
+    this.abort(); // make sure the old program is stopped
     const state = { aborted: false };
     this.current = state;
     const logs = [];
@@ -133,7 +133,7 @@ export class CodeRunner {
     try {
       const context = this.buildContext(state, logs);
       const script = new vm.Script(`(async () => {\n${code}\n})()`, { filename: 'llm-code.js' });
-      // timeout begrenzt den synchronen Teil (Endlosschleifen ohne await)
+      // timeout limits the synchronous part (endless loops without await)
       const promise = script.runInContext(context, { timeout: 5000 });
       let timer;
       result = await Promise.race([
@@ -147,12 +147,12 @@ export class CodeRunner {
     } finally {
       state.aborted = true;
       if (this.current === state) this.current = null;
-      // Bewegung beenden, egal wie das Programm endete
+      // End the movement no matter how the program ended
       try {
         this.bot.pathfinder?.setGoal(null);
         this.bot.clearControlStates?.();
       } catch {
-        /* egal */
+        /* doesn't matter */
       }
     }
 
@@ -166,7 +166,7 @@ export class CodeRunner {
   }
 }
 
-// Zeilennummer im LLM-Code aus dem Stacktrace ziehen (minus Wrapper-Zeile)
+// Extract the line number in the LLM code from the stack trace (minus the wrapper line)
 function codeLine(err) {
   const m = String(err?.stack || '').match(/(llm-code\.js|skill:\w+):(\d+)/);
   if (!m) return '';

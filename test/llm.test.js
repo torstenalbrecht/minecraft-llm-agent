@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { toAnthropicMessages, fromAnthropicResponse, AnthropicLLM, createLLM } from '../src/llm.js';
 import { toolSchemas } from '../src/tools.js';
 
-// Verlauf im OpenAI-Format, wie ihn der Agent führt
+// History in the OpenAI format as the agent keeps it
 const history = [
   { role: 'system', content: 'SYS' },
   { role: 'user', content: 'Auftrag' },
@@ -21,7 +21,7 @@ assert.equal(messages[1].content[1].type, 'tool_use');
 assert.deepEqual(messages[1].content[2].input, { message: 'hi' });
 assert.deepEqual(messages[2].content.map((b) => b.type), ['tool_result', 'tool_result', 'text'], 'tool_results zuerst');
 
-// Antwort zurückübersetzen
+// Translate the response back
 const r = fromAnthropicResponse({ content: [
   { type: 'text', text: 'Ich hole Holz.' },
   { type: 'tool_use', id: 'toolu_1', name: 'collect_block', input: { name: 'log', count: 3 } },
@@ -31,7 +31,7 @@ assert.equal(r.toolCalls[0].name, 'collect_block');
 assert.equal(r.toolCalls[0].args.count, 3);
 assert.equal(r.historyEntry.tool_calls[0].id, 'toolu_1');
 
-// Kompletter Request gegen ein gemocktes fetch
+// Complete request against a mocked fetch
 let sent;
 globalThis.fetch = async (url, opts) => {
   sent = { url, headers: opts.headers, body: JSON.parse(opts.body) };
@@ -48,7 +48,7 @@ assert.equal(out.toolCalls[0].name, 'done');
 
 assert.equal('temperature' in sent.body, false, 'Anthropic schickt standardmäßig keine temperature');
 
-// Modell lehnt temperature ab -> einmal ohne wiederholen, danach dauerhaft weglassen
+// The model rejects temperature -> repeat once without it, then leave it out permanently
 const bodies = [];
 globalThis.fetch = async (url, opts) => {
   const body = JSON.parse(opts.body);
@@ -66,7 +66,7 @@ console.warn = origWarn;
 assert.equal(bodies.length, 3, '1 Fehlversuch + 2 erfolgreiche Aufrufe');
 assert.equal('temperature' in bodies[2], false);
 
-// Andere 400er werden nicht verschluckt
+// Other 400s are not swallowed
 globalThis.fetch = async () => ({ ok: false, status: 400, text: async () => 'max_tokens too large' });
 await assert.rejects(new AnthropicLLM({ apiKey: 'k', model: 'm' }).chat(history, toolSchemas), /max_tokens/);
 
@@ -74,4 +74,4 @@ await assert.rejects(new AnthropicLLM({ apiKey: 'k', model: 'm' }).chat(history,
 assert.equal(createLLM({ LLM_PROVIDER: 'anthropic', ANTHROPIC_API_KEY: 'k' }).provider, 'anthropic');
 assert.equal(createLLM({}).provider, 'openai');
 
-console.log('✔ LLM-Tests bestanden');
+console.log('✔ LLM tests passed');

@@ -1,4 +1,4 @@
-// Übersetzt den Spielzustand in kompakten Text für das LLM.
+// Translates the game state into compact text for the LLM.
 
 const HOSTILE = new Set([
   'zombie', 'husk', 'drowned', 'skeleton', 'stray', 'creeper', 'spider', 'cave_spider', 'enderman', 'witch',
@@ -6,7 +6,7 @@ const HOSTILE = new Set([
   'hoglin', 'zoglin', 'silverfish', 'endermite', 'guardian', 'shulker', 'ender_dragon', 'warden', 'breeze', 'bogged',
 ]);
 
-// Blöcke, deren Lage für den Fortschritt wichtig ist (nächste Position wird gemeldet)
+// Blocks whose position matters for the progress (the nearest position is reported)
 const NOTABLE = [
   'coal_ore', 'deepslate_coal_ore', 'iron_ore', 'deepslate_iron_ore', 'copper_ore', 'gold_ore', 'deepslate_gold_ore',
   'redstone_ore', 'deepslate_redstone_ore', 'lapis_ore', 'deepslate_lapis_ore', 'diamond_ore', 'deepslate_diamond_ore',
@@ -82,8 +82,8 @@ function notableBlocks(bot, radius) {
   if (!reg) return '';
   const me = bot.entity.position;
   const found = [];
-  // Je Typ eine eigene Suche: sonst verdrängen häufige Blöcke (Wasser, Lava) die seltenen.
-  // findBlocks überspringt Chunk-Sektionen ohne den Block -> schnell genug.
+  // A separate search per type: otherwise common blocks (water, lava) crowd out the rare ones.
+  // findBlocks skips chunk sections without the block -> fast enough.
   for (const name of NOTABLE) {
     const id = reg[name]?.id;
     if (id === undefined) continue;

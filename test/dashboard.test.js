@@ -28,7 +28,7 @@ const c = await fetch(base + '/command', { method: 'POST', headers: { 'Content-T
 assert.equal(c.status, 202);
 assert.deepEqual(commands, [['Web', 'Sammle Holz']]);
 
-// SSE: Ereignisse des Agenten kommen im Browser an
+// SSE: the agent's events arrive in the browser
 const ctrl = new AbortController();
 const res = await fetch(base + '/events', { signal: ctrl.signal });
 const reader = res.body.getReader();
@@ -40,7 +40,7 @@ ctrl.abort();
 await fetch(base + '/stop', { method: 'POST' });
 assert.ok(agent.cancelled);
 
-// Eigene Viewer-Domain
+// Separate viewer domain
 const d3 = new Dashboard({ port: port + 2, viewerUrl: 'https://mc-view.example.com/' });
 d3.start();
 await new Promise((r) => setTimeout(r, 100));
@@ -48,7 +48,7 @@ const html3 = await (await fetch(`http://localhost:${port + 2}/`)).text();
 assert.ok(html3.includes('const VIEWER_URL = "https://mc-view.example.com/"'));
 assert.ok(html.includes('const VIEWER_URL = ""'), 'ohne VIEWER_URL leer');
 
-// Passwortschutz
+// Password protection
 const d2 = new Dashboard({ port: port + 1, password: 'geheim' });
 const s2 = d2.start();
 await new Promise((r) => setTimeout(r, 100));
@@ -56,5 +56,5 @@ assert.equal((await fetch(`http://localhost:${port + 1}/state`)).status, 401);
 const ok = await fetch(`http://localhost:${port + 1}/state`, { headers: { Authorization: 'Basic ' + Buffer.from('x:geheim').toString('base64') } });
 assert.equal(ok.status, 200);
 
-console.log('✔ Dashboard-Tests bestanden');
+console.log('✔ Dashboard tests passed');
 process.exit(0);

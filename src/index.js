@@ -14,17 +14,17 @@ import { Campaign, MILESTONES } from './campaign.js';
 
 const { pathfinder, Movements } = pathfinderPkg;
 
-// 3D-Ansicht optional laden: ohne 'canvas' läuft der Bot trotzdem, nur ohne 3D
+// Load the 3D view optionally: without 'canvas' the bot still runs, just without 3D
 let mineflayerViewer = null;
 try {
   mineflayerViewer = (await import('prismarine-viewer')).default.mineflayer;
 } catch (err) {
-  console.warn('[web] prismarine-viewer nicht ladbar (3D-Ansicht aus):', err.message.split('\n')[0]);
+  console.warn('[web] prismarine-viewer could not be loaded (3D view off):', err.message.split('\n')[0]);
 }
 
 const env = process.env;
 
-// chat | autonomous | campaign (deutsche Namen und häufige Tippfehler werden akzeptiert)
+// chat | autonomous | campaign (German names and common typos are accepted)
 const MODE_ALIASES = {
   chat: 'chat',
   autonomous: 'autonomous', autonom: 'autonomous', autonomus: 'autonomous',
@@ -33,10 +33,10 @@ const MODE_ALIASES = {
 const rawMode = (env.MODE || (env.AUTONOMOUS === 'true' ? 'autonomous' : 'chat')).trim().toLowerCase();
 const mode = MODE_ALIASES[rawMode];
 if (!mode) {
-  console.error(`[cfg] Unbekannter MODE "${env.MODE}". Erlaubt: chat, autonomous, campaign.`);
+  console.error(`[cfg] Unknown MODE "${env.MODE}". Allowed: chat, autonomous, campaign.`);
   process.exit(1);
 }
-if (rawMode !== mode) console.warn(`[cfg] MODE "${env.MODE}" als "${mode}" verstanden – bitte in der .env korrigieren.`);
+if (rawMode !== mode) console.warn(`[cfg] MODE "${env.MODE}" understood as "${mode}" – please correct it in the .env.`);
 
 const cfg = {
   host: env.MC_HOST || 'localhost',
@@ -91,7 +91,7 @@ if (dashboard) {
   dashboard.start();
 }
 
-console.log(`[cfg] Modus: ${mode}${mode === 'campaign' ? `, Ziel: ${campaign.target}` : ''} | LLM: ${llm.provider}:${llm.model} | Code: ${cfg.codeEnabled ? 'an' : 'aus'}`);
+console.log(`[cfg] Mode: ${mode}${mode === 'campaign' ? `, target: ${campaign.target}` : ''} | LLM: ${llm.provider}:${llm.model} | Code: ${cfg.codeEnabled ? 'on' : 'off'}`);
 
 const AUTONOMOUS_TASK =
   'Spiele selbstständig weiter: überlebe, sammle sinnvolle Ressourcen und verbessere deine Ausrüstung. ' +
@@ -115,7 +115,7 @@ function start() {
   let lastOwnMessage = '';
 
   const announce = (text, type = 'task') => {
-    console.log(`[kampagne] ${text}`);
+    console.log(`[campaign] ${text}`);
     dashboard?.publish({ type, text, time: Date.now() });
   };
 
@@ -145,7 +145,7 @@ function start() {
     }
   };
 
-  // Ein Zyklus des Autopiloten (autonom oder Kampagne)
+  // One cycle of the autopilot (autonomous or campaign)
   const autopilotTick = async () => {
     if (!agent || agent.busy || autopilot.paused) return;
     if (Date.now() - agent.lastActivity < cfg.idleSeconds * 1000) return;
@@ -176,7 +176,7 @@ function start() {
       autopilot.paused = true;
       announce('Token-Budget erreicht – Autopilot pausiert.', 'error');
     }
-    // Wiederholte LLM-Fehler (z. B. falscher API-Schlüssel) nicht endlos und teuer wiederholen
+    // Don't repeat recurring LLM errors (e.g. a wrong API key) endlessly and expensively
     if (/^Fehler: LLM-HTTP 4\d\d/.test(res.summary)) {
       autopilot.paused = true;
       announce('LLM-Anfrage abgelehnt – Autopilot pausiert. Konfiguration prüfen, dann im Dashboard oder mit !weiter fortsetzen.', 'error');
@@ -190,7 +190,7 @@ function start() {
     moves.allow1by1towers = true;
     bot.pathfinder.setMovements(moves);
 
-    // Feste Werkzeuge auch im Code als actions.<name>() verfügbar machen
+    // Make the fixed tools available in the code as actions.<name>() as well
     const toolCtx = { mcData, skillStore, stateStore };
     const actions = Object.fromEntries(
       tools
@@ -209,7 +209,7 @@ function start() {
       stateStore,
       maxTotalTokens: cfg.maxTotalTokens,
     });
-    console.log(`[bot] Gespawnt als ${bot.username} (MC ${bot.version})`);
+    console.log(`[bot] Spawned as ${bot.username} (MC ${bot.version})`);
     bot.chat(`Hallo! Modus: ${mode}. "${cfg.prefix}<Auftrag>", "${cfg.prefix}stop", "${cfg.prefix}pause", "${cfg.prefix}weiter".`);
 
     if (dashboard) {
@@ -217,22 +217,22 @@ function start() {
       if (mineflayerViewer) {
         try {
           mineflayerViewer(bot, { port: cfg.viewerPort, firstPerson: cfg.viewerFirstPerson, viewDistance: cfg.viewDistance });
-          console.log(`[web] 3D-Ansicht auf http://localhost:${cfg.viewerPort}`);
+          console.log(`[web] 3D view at http://localhost:${cfg.viewerPort}`);
           bot.on('path_update', (r) => {
             if (!r.path?.length) return;
             bot.viewer.drawLine('path', r.path.map((p) => p.offset(0, 0.5, 0)), 0x6ea8fe);
           });
           bot.on('goal_reached', () => bot.viewer.erase('path'));
         } catch (err) {
-          console.error('[web] 3D-Ansicht nicht verfügbar:', err.message);
+          console.error('[web] 3D view not available:', err.message);
         }
       }
     }
 
-    // Reflex ohne LLM: bei Hunger essen
+    // Reflex without the LLM: eat when hungry
     bot.on('health', async () => {
       if (bot.food < 14 && !agent.busy) {
-        try { await eatBest(bot, mcData); } catch { /* egal */ }
+        try { await eatBest(bot, mcData); } catch { /* doesn't matter */ }
       }
     });
 
@@ -246,7 +246,7 @@ function start() {
     }
   });
 
-  // Letzte Systemnachricht über den Bot merken -> Todesursache
+  // Remember the last system message about the bot -> cause of death
   bot.on('messagestr', (msg, position) => {
     if (position !== 'chat' && msg.includes(bot.username)) lastOwnMessage = msg;
   });
@@ -270,7 +270,7 @@ function start() {
     };
     stateStore.addDeath(death);
     agent?.cancel();
-    console.log('[bot] Gestorben:', death);
+    console.log('[bot] Died:', death);
     dashboard?.publish({ type: 'error', text: `💀 Gestorben bei ${death.position} (${death.dimension}): ${death.reason}`, time: Date.now() });
   });
 
@@ -281,21 +281,21 @@ function start() {
     }
   });
 
-  bot.on('kicked', (reason) => console.log('[bot] Gekickt:', reason));
-  bot.on('error', (err) => console.error('[bot] Fehler:', err.message));
+  bot.on('kicked', (reason) => console.log('[bot] Kicked:', reason));
+  bot.on('error', (err) => console.error('[bot] Error:', err.message));
   bot.on('end', () => {
     clearInterval(idleTimer);
     agent?.cancel();
     agent?.removeAllListeners('event');
-    try { bot.viewer?.close(); } catch { /* egal */ }
+    try { bot.viewer?.close(); } catch { /* doesn't matter */ }
     dashboard?.detach();
     stateStore.save();
-    console.log('[bot] Verbindung beendet – neuer Versuch in 10s');
+    console.log('[bot] Connection closed – trying again in 10s');
     setTimeout(start, 10_000);
   });
 }
 
-// Sauber beenden: Spielstand sichern
+// Shut down cleanly: save the game state
 for (const sig of ['SIGINT', 'SIGTERM']) {
   process.on(sig, () => {
     stateStore.save();
@@ -304,7 +304,7 @@ for (const sig of ['SIGINT', 'SIGTERM']) {
 }
 
 if (!MILESTONES.some((m) => m.id === cfg.target)) {
-  console.warn(`[cfg] Unbekanntes CAMPAIGN_TARGET "${cfg.target}" – nutze diamond_pickaxe. Möglich: ${MILESTONES.map((m) => m.id).join(', ')}`);
+  console.warn(`[cfg] Unknown CAMPAIGN_TARGET "${cfg.target}" – using diamond_pickaxe. Possible: ${MILESTONES.map((m) => m.id).join(', ')}`);
 }
 
 start();

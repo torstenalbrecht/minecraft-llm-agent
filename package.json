@@ -1,7 +1,7 @@
 {
   "name": "minecraft-llm-agent",
   "version": "0.1.0",
-  "description": "Ein LLM-gesteuerter Minecraft-Bot (Mineflayer + Claude/Ollama) mit Live-Dashboard",
+  "description": "An LLM-controlled Minecraft bot (Mineflayer + Claude/Ollama) with a live dashboard",
   "type": "module",
   "main": "src/index.js",
   "scripts": {

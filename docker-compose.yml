@@ -1,13 +1,13 @@
-# Komplettes Test-Setup: Minecraft-Server + Ollama + Agent
+# Complete test setup: Minecraft server + Ollama + agent
 #
-# Ports sind standardmäßig nur auf 127.0.0.1 (localhost) veröffentlicht.
-# Achtung: Docker umgeht mit veröffentlichten Ports Host-Firewalls wie ufw.
-# Freigabe bewusst steuern über .env:
-#   MC_BIND=127.0.0.1    Minecraft-Server (zum Zuschauen mit dem eigenen Client)
-#   WEB_BIND=127.0.0.1   Dashboard + 3D-Ansicht
-# 0.0.0.0 = von überall erreichbar. Aus der Ferne lieber per SSH-Tunnel:
+# By default ports are only published on 127.0.0.1 (localhost).
+# Note: with published ports Docker bypasses host firewalls such as ufw.
+# Control access deliberately via .env:
+#   MC_BIND=127.0.0.1    Minecraft server (to watch with your own client)
+#   WEB_BIND=127.0.0.1   dashboard + 3D view
+# 0.0.0.0 = reachable from anywhere. From a distance better use an SSH tunnel:
 #   ssh -L 3000:127.0.0.1:3000 -L 3007:127.0.0.1:3007 -L 25565:127.0.0.1:25565 server
-# Log-Dateien von Docker begrenzen (sonst wachsen sie unbegrenzt)
+# Limit Docker's log files (otherwise they grow without limit)
 x-logging: &logging
   driver: json-file
   options:
@@ -20,17 +20,17 @@ services:
     environment:
       EULA: "TRUE"
       VERSION: "1.21.4"
-      ONLINE_MODE: "FALSE"      # Bot ohne Microsoft-Account
+      ONLINE_MODE: "FALSE"      # bot without a Microsoft account
       DIFFICULTY: "easy"
       MODE: "survival"
-      MOTD: "LLM-Bot Testwelt"
-      # --- Ressourcen (Werte über .env anpassbar) ---
-      MEMORY: "${MC_MEMORY:-2G}"                       # Java-Heap (Start = Maximum)
-      USE_AIKAR_FLAGS: "true"                          # GC-Tuning: kürzere Ruckler, gleichmäßiger Speicher
-      VIEW_DISTANCE: "${MC_VIEW_DISTANCE:-6}"          # Chunks, die an Spieler geschickt werden (Standard 10)
-      SIMULATION_DISTANCE: "${MC_SIMULATION_DISTANCE:-4}"  # Chunks, in denen Mobs/Pflanzen ticken (Standard 10)
+      MOTD: "LLM bot test world"
+      # --- Resources (values can be adjusted via .env) ---
+      MEMORY: "${MC_MEMORY:-2G}"                       # Java heap (start = maximum)
+      USE_AIKAR_FLAGS: "true"                          # GC tuning: shorter stutters, steady memory
+      VIEW_DISTANCE: "${MC_VIEW_DISTANCE:-6}"          # chunks sent to players (default 10)
+      SIMULATION_DISTANCE: "${MC_SIMULATION_DISTANCE:-4}"  # chunks in which mobs/plants tick (default 10)
       MAX_PLAYERS: "${MC_MAX_PLAYERS:-4}"
-      MAX_WORLD_SIZE: "${MC_MAX_WORLD_SIZE:-10000}"    # Weltgrenze (Radius in Blöcken) – begrenzt Plattenverbrauch
+      MAX_WORLD_SIZE: "${MC_MAX_WORLD_SIZE:-10000}"    # world border (radius in blocks) – limits disk usage
     healthcheck:
       test: ["CMD", "mc-health"]
       interval: 10s
@@ -41,7 +41,7 @@ services:
       - "${MC_BIND:-127.0.0.1}:25565:25565"
     volumes:
       - mc-data:/data
-    # Harte Grenzen für den Container. Speicher = Heap + ca. 1 GB für die JVM selbst.
+    # Hard limits for the container. Memory = heap + approx. 1 GB for the JVM itself.
     mem_limit: "${MC_MEM_LIMIT:-3g}"
     cpus: "${MC_CPUS:-2}"
     pids_limit: 512
@@ -53,12 +53,12 @@ services:
     volumes:
       - ollama:/root/.ollama
     logging: *logging
-    # Kein Port nach außen: der Agent erreicht Ollama über das interne Docker-Netz.
-    # Nur zum Testen vom Host aus einkommentieren:
+    # No port to the outside: the agent reaches Ollama over the internal Docker network.
+    # Only uncomment for testing from the host:
     # ports:
     #   - "127.0.0.1:11434:11434"
     restart: unless-stopped
-    # Für NVIDIA-GPU einkommentieren:
+    # Uncomment for an NVIDIA GPU:
     # deploy:
     #   resources:
     #     reservations:
@@ -69,13 +69,13 @@ services:
     env_file: .env
     environment:
       MC_HOST: minecraft
-      MC_VERSION: "1.21.4"   # passend zum Server; spart den Versions-Ping beim Verbinden
+      MC_VERSION: "1.21.4"   # matches the server; saves the version ping when connecting
       DATA_DIR: /data
-      # nur für Ollama relevant; bei Anthropic ignoriert
+      # only relevant for Ollama; ignored with Anthropic
       LLM_BASE_URL: http://ollama:11434/v1
     volumes:
-      - agent-data:/data   # Skills, Meilensteine, Notizen, Token-Zähler
-    # Abschottung: das LLM führt eigenen Code aus (node:vm ist keine Sicherheitsgrenze)
+      - agent-data:/data   # skills, milestones, notes, token counter
+    # Isolation: the LLM runs its own code (node:vm is not a security boundary)
     read_only: true
     tmpfs: [/tmp]
     cap_drop: [ALL]
@@ -85,14 +85,14 @@ services:
     logging: *logging
     ports:
       - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-3000}:${WEB_PORT:-3000}"         # Dashboard
-      - "${WEB_BIND:-127.0.0.1}:${VIEWER_PORT:-3007}:${VIEWER_PORT:-3007}"   # 3D-Ansicht
-    # Ganz ohne Ports (nur im Docker-Netz, z. B. für einen cloudflared-Container):
-    # den ports-Block entfernen und cloudflared auf http://agent:3000 bzw. :3007 zeigen lassen.
+      - "${WEB_BIND:-127.0.0.1}:${VIEWER_PORT:-3007}:${VIEWER_PORT:-3007}"   # 3D view
+    # Without any ports (Docker network only, e.g. for a cloudflared container):
+    # remove the ports block and point cloudflared to http://agent:3000 or :3007.
     depends_on:
       minecraft:
-        condition: service_healthy   # erst starten, wenn der Server Verbindungen annimmt
+        condition: service_healthy   # only start once the server accepts connections
       ollama:
-        condition: service_started   # bei LLM_PROVIDER=anthropic nicht nötig
+        condition: service_started   # not needed with LLM_PROVIDER=anthropic
     restart: unless-stopped
 
 volumes:
