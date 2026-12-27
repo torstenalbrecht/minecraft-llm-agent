@@ -1,5 +1,3 @@
-**English** · [Deutsch](README.de.md)
-
 <img src="assets/icon.svg" width="96" align="right" alt="">
 
 # minecraft-llm-agent
