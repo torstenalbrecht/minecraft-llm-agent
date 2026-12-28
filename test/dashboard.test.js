@@ -28,6 +28,14 @@ const c = await fetch(base + '/command', { method: 'POST', headers: { 'Content-T
 assert.equal(c.status, 202);
 assert.deepEqual(commands, [['Web', 'Sammle Holz']]);
 
+// Commands only from our own page, not from other websites
+const post = (headers) => fetch(base + '/command', { method: 'POST', headers, body: '{"text":"x"}' }).then((r) => r.status);
+assert.equal(await post({ 'Sec-Fetch-Site': 'cross-site' }), 403);
+assert.equal(await post({ Origin: 'https://evil.example' }), 403);
+assert.equal(await post({ Origin: 'null' }), 403);
+assert.equal(commands.length, 1, 'refused commands must not reach the bot');
+assert.equal(await post({ Origin: base }), 202);
+
 // SSE: the agent's events arrive in the browser
 const ctrl = new AbortController();
 const res = await fetch(base + '/events', { signal: ctrl.signal });

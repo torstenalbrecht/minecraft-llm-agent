@@ -98,6 +98,7 @@ export class Dashboard {
       const url = new URL(req.url, 'http://x');
       // Treat HEAD like GET (e.g. curl -I, uptime checks); Node then sends no body
       const method = req.method === 'HEAD' ? 'GET' : req.method;
+      if (method !== 'GET' && fromOtherSite(req)) return json(res, 403, { error: 'Anfrage von fremder Seite abgelehnt' });
       try {
         if (method === 'GET' && url.pathname === '/') {
           const html = (await readFile(path.join(PUBLIC_DIR, 'index.html'), 'utf8')).replace('__VIEWER_PORT__', String(this.viewerPort))
@@ -155,6 +156,21 @@ export class Dashboard {
 
     server.listen(this.port, () => console.log(`[web] Dashboard at http://localhost:${this.port}`));
     return server;
+  }
+}
+
+// Without this check any website could give the bot commands through the visitor's browser, even with
+// WEB_PASSWORD, because the browser sends the password along. Browsers set these headers themselves,
+// pages can't fake them. Programs such as curl send neither and are not affected.
+function fromOtherSite(req) {
+  const site = req.headers['sec-fetch-site'];
+  if (site) return site !== 'same-origin' && site !== 'none';
+  const origin = req.headers.origin; // old browsers and plain http addresses in the local network
+  if (origin === undefined) return false;
+  try {
+    return new URL(origin).host !== String(req.headers.host || '').toLowerCase();
+  } catch {
+    return true; // "null"
   }
 }
 
